@@ -979,10 +979,20 @@ function datasPed(n,novo){const o={};const pg=(n.status==='pago'||n.status==='en
   return o}
 function npDesc(n){const sub=n.itens.reduce((t,i)=>t+i.preco*i.qtd,0);const v=parseFloat(String(n.desc||'0').replace(',','.'))||0;if(v<=0)return 0;return Math.min(sub,R2(n.dtipo==='pct'?sub*Math.min(v,100)/100:v))}
 function npTotal(n){const f=parseFloat(String(n.frete||'0').replace(',','.'))||0;return R2(n.itens.reduce((t,i)=>t+i.preco*i.qtd,0)+(f>0?f:0)-npDesc(n))}
+function msgEntrega(cod,nome,itens,total,data,per){
+  const [y,m,d]=String(data).split('-').map(Number);const dt=new Date(y,m-1,d);
+  const dia=dt.toLocaleDateString('pt-BR',{weekday:'long'});const dd=String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+y;
+  const li=itens.filter(i=>i.id).map(i=>'✅ *'+i.qtd+'x* '+i.nome+' — '+brl(i.preco*i.qtd)).join('\n');
+  const fr=itens.find(i=>i.nome==='Frete'&&!i.id),ds=itens.find(i=>i.nome==='Desconto'&&!i.id);
+  return 'Olá, '+nome+'! 😊 Seu pedido '+cod+' na '+cfg.nome+' foi registrado:\n\n'+li+(fr?'\n🚚 Frete: '+brl(fr.preco):'')+(ds?'\n🏷️ Desconto: −'+brl(-ds.preco):'')+'\n\n💰 *Total: '+brl(total)+'*\n\n📅 *Entrega confirmada:* '+dia+', '+dd+'\n🕒 *Período:* '+per+'\n\nQualquer dúvida, é só chamar! 🙏'}
+function posEnvio(cod,nome,tel,itens,total,data,per){
+  const msg=msgEntrega(cod,nome,itens,total,data,per);const num='55'+String(tel).replace(/\D/g,'').replace(/^55/,'');
+  $('#ad').innerHTML=`<div class="box"><h3>Pedido salvo! ✅</h3><p>Agora é só tocar no botão para mandar o pedido e a confirmação da entrega para <b>${h(nome)}</b>:</p><pre style="white-space:pre-wrap;background:#f6f6f6;border-radius:12px;padding:10px;font-family:inherit;font-size:14px">${h(msg)}</pre><a class="btn block green" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">📲 Enviar pelo WhatsApp</a><p></p><button class="btn block ghost" id="pevl">Voltar aos pedidos</button></div>`;
+  $('#pevl').onclick=()=>drawAdmin()}
 function aPedidoForm(){
   const n=adm.np;if(n.dcompra===undefined){n.dcompra=ymd(new Date());n.dc0=n.dcompra;n.dpag='';n.dp0='';n.pe0=''}
   const cap=()=>{if(!$('#npst'))return;if($('#npc')&&!n.edit)n.cid=$('#npc').value;n.tipo=$('#nptp').value;if($('#npn')){n.nome=$('#npn').value;n.tel=$('#npt').value;n.end=$('#npe').value;if($('#nps'))n.salvar=$('#nps').checked}
-    n.dcompra=$('#npdc').value;n.dpag=$('#npdp').value;n.frete=$('#npf').value;n.desc=$('#npd1').value;n.dtipo=$('#npd2').value;n.obs=$('#npo').value;n.status=$('#npst').value;n.pid=$('#npp').value;n.qtd=$('#npq').value;
+    n.dcompra=$('#npdc').value;n.dpag=$('#npdp').value;if($('#npen')){n.edata=$('#npen').value;n.eper=$('#npep').value}n.frete=$('#npf').value;n.desc=$('#npd1').value;n.dtipo=$('#npd2').value;n.obs=$('#npo').value;n.status=$('#npst').value;n.pid=$('#npp').value;n.qtd=$('#npq').value;
     if($('#pgf')){n.pf=$('#pgf').value;if($('#pgm'))n.pm=$('#pgm').value;if($('#pgp'))n.pp=$('#pgp').value;if($('#pgfv'))n.fv=$('#pgfv').value;if($('#pgf')&&n.pf==='fiado')n.fsd=$('#pgsd')?$('#pgsd').checked:false;{const q=document.querySelectorAll('[data-fpd]');if(q.length)n.fdd=[...q].map(e=>e.value)}if($('#pgr'))n.pr=$('#pgr').value;if($('#pgt'))n.pt=$('#pgt').value}
     document.querySelectorAll('[data-pr]').forEach(e=>{n.itens[+e.dataset.pr].preco=parseFloat(String(e.value).replace(',','.'))||0});
     document.querySelectorAll('[data-qt]').forEach(e=>{n.itens[+e.dataset.qt].qtd=Math.max(1,parseInt(e.value)||1)})};
@@ -998,12 +1008,13 @@ function aPedidoForm(){
   <div class="row" style="gap:8px"><div class="grow"><label for="npdc">🛒 Data da compra</label><input class="f" type="date" id="npdc" value="${h(n.dcompra)}"></div><div class="grow"><label for="npdp">💵 Data do pagamento</label><input class="f" type="date" id="npdp" value="${h(n.dpag)}"></div></div><p class="muted" style="margin:2px 0 0">A data do pagamento é preenchida sozinha quando o pedido vira "Pago". Deixe vazia se ainda não pagou.</p>
   <label>Desconto (opcional)</label><div class="row" style="gap:8px"><div class="grow"><input class="f" id="npd1" inputmode="decimal" placeholder="Ex.: 10" value="${h(n.desc||'')}"></div><div style="width:110px"><select class="f" id="npd2"><option value="rs" ${n.dtipo!=='pct'?'selected':''}>R$</option><option value="pct" ${n.dtipo==='pct'?'selected':''}>%</option></select></div></div>${npDesc(n)>0?`<div class="muted" id="npdl">Desconto aplicado: −${brl(npDesc(n))}</div>`:'<div id="npdl"></div>'}
   <label for="npf">Frete (R$, opcional)</label><input class="f" id="npf" inputmode="decimal" value="${h(n.frete)}"><button class="btn block ghost" id="npfc" style="margin-top:6px">🚚 Calcular frete pelo endereço</button><div id="npfr" class="muted" style="margin:6px 0"></div>
+  <div class="box" style="background:#ecfdf5;border:2px solid #86efac"><b>🚚 Entrega para o cliente</b><div class="row" style="gap:8px"><div class="grow"><label for="npen">Dia da entrega</label><input class="f" type="date" id="npen" value="${h(n.edata||'')}"></div><div class="grow"><label for="npep">Período</label><select class="f" id="npep"><option value="">Escolha…</option>${['manhã','tarde','noite'].map(x=>`<option value="${x}" ${n.eper===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></div></div><p class="muted" style="margin:6px 0 0">Preencha para mandar ao cliente o pedido com a confirmação do dia e do período da entrega.</p></div>
   <label for="npo">Observações</label><textarea class="f" id="npo" rows="2">${h(n.obs)}</textarea>
   ${pgForm(n)}
   <label for="npst">Situação</label><select class="f" id="npst">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===n.status?'selected':''}>${v[0]}</option>`).join('')}</select>
   <p class="muted">O estoque dos produtos baixa sozinho quando o pedido é salvo (e volta se o pedido for cancelado ou excluído).</p>
   <div class="price" id="npt2">Total: ${brl(npTotal(n))}</div>
-  <p></p><button class="btn block" id="npsv">Salvar pedido</button><p></p><button class="btn block ghost" id="npx">Cancelar</button></div>`;
+  <p></p><button class="btn block" id="npsv">Salvar pedido</button><p></p><button class="btn block green" id="npse">📲 Salvar e enviar ao cliente (WhatsApp)</button><p></p><button class="btn block ghost" id="npx">Cancelar</button></div>`;
   $('#npc').onchange=()=>{cap();aPedidoForm()};
   $('#nptp').onchange=()=>{cap();n.itens.forEach(i=>{const p=prods.find(x=>x.id===i.id);if(p)i.preco=precoDe(p,n.tipo)});aPedidoForm()};
   $('#npx').onclick=()=>{adm.np=null;aPedidos()};
@@ -1029,11 +1040,12 @@ function aPedidoForm(){
   $('#npa').onclick=()=>{cap();const p=prods.find(x=>x.id===n.pid);if(!p){toast('Escolha o produto');return}
     const q=Math.max(1,parseInt(n.qtd)||1);const ex=n.itens.find(i=>i.id===p.id);if(ex)ex.qtd+=q;else n.itens.push({id:p.id,nome:p.nome,preco:precoDe(p,n.tipo),qtd:q,imagem:(p.imagens&&p.imagens[0])||''});
     n.pid='';n.qtd='1';aPedidoForm()};
-  $('#npsv').onclick=async()=>{cap();
+  const salvarPed=async(env)=>{cap();
     let nome,tel,end,cid=n.cid||null;
     if(cli){nome=cli.nome;tel=cli.tel||'';end=cli.endereco||''}else{nome=n.nome.trim();tel=n.tel.trim();end=n.end.trim()}
     if(!nome){toast('Informe o cliente');return}
     if(!n.itens.length){toast('Adicione ao menos um item');return}
+    if(env){if(!String(tel||'').replace(/\D/g,'')||tel==='-'){toast('Informe o telefone do cliente para enviar');return}if(!n.edata||!n.eper){toast('Escolha o dia e o período da entrega');return}}
     const fr=parseFloat(String(n.frete||'0').replace(',','.'))||0;
     const itens=n.itens.map(i=>({id:i.id,nome:i.nome,preco:i.preco,qtd:i.qtd,imagem:i.imagem}));
     if(npDesc(n)>0)itens.push({id:null,nome:'Desconto',preco:-npDesc(n),qtd:1,imagem:''});
@@ -1043,15 +1055,16 @@ function aPedidoForm(){
     const tx=pagamento&&pagamento.taxa==='assume'?pagamento.taxa_valor:0;
     const snp=its=>{const o=snapItens(its);if(o.lucro!=null)o.lucro=R2(o.lucro-tx);return o};
     window.__semPag=0;
-    $('#npsv').disabled=true;$('#npsv').textContent='Salvando...';
+    $('#npsv').disabled=true;$('#npse').disabled=true;$('#npsv').textContent='Salvando...';
     try{
       if(n.edit){await patchPed(n.edit,{cliente_nome:nome,cliente_tel:tel||'-',endereco:end,obs:((n.tipo==='atacado'?'[ATACADO] ':'')+n.obs.trim()).trim(),itens,total:npTotal(n),status:n.status,pagamento,...snp(itens),...datasPed(n)});
-        adm.pedidos=await api('/rest/v1/loja_pedidos?select=*&order=created_at.desc');adm.np=null;toast(window.__semPag?'Pedido salvo, mas falta rodar o comando no Supabase para guardar a forma de pagamento':'Pedido atualizado! ✅');drawAdmin();return}
+        adm.pedidos=await api('/rest/v1/loja_pedidos?select=*&order=created_at.desc');adm.np=null;toast(window.__semPag?'Pedido salvo, mas falta rodar o comando no Supabase para guardar a forma de pagamento':'Pedido atualizado! ✅');if(env)posEnvio(n.codigo,nome,tel,itens,npTotal(n),n.edata,n.eper);else drawAdmin();return}
       if(!cli&&n.salvar){const r=await api('/rest/v1/loja_clientes',{method:'POST',json:{nome,tel,endereco:end},headers:{Prefer:'return=representation'}});if(r&&r[0])cid=r[0].id;adm.clientes=await api('/rest/v1/loja_clientes?select=*&order=nome.asc')}
       const codigo=Array.from(crypto.getRandomValues(new Uint8Array(4))).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
       await postPed({codigo,cliente_nome:nome,cliente_tel:tel||'-',endereco:end,obs:((n.tipo==='atacado'?'[ATACADO] ':'')+n.obs.trim()).trim(),itens,total:npTotal(n),status:n.status,cliente_id:cid,origem:'manual',pagamento,...datasPed(n,true),...((n.status==='pago'||n.status==='enviado')?snp(itens):{})});
-      adm.pedidos=await api('/rest/v1/loja_pedidos?select=*&order=created_at.desc');adm.np=null;toast(window.__semPag?'Pedido salvo, mas falta rodar o comando no Supabase para guardar a forma de pagamento':'Pedido salvo! ✅');drawAdmin();
-    }catch(e){toast(e.message);$('#npsv').disabled=false;$('#npsv').textContent='Salvar pedido'}};
+      adm.pedidos=await api('/rest/v1/loja_pedidos?select=*&order=created_at.desc');adm.np=null;toast(window.__semPag?'Pedido salvo, mas falta rodar o comando no Supabase para guardar a forma de pagamento':'Pedido salvo! ✅');if(env)posEnvio(codigo,nome,tel,itens,npTotal(n),n.edata,n.eper);else drawAdmin();
+    }catch(e){toast(e.message);$('#npsv').disabled=false;$('#npse').disabled=false;$('#npsv').textContent='Salvar pedido'}};
+  $('#npsv').onclick=()=>salvarPed(false);$('#npse').onclick=()=>salvarPed(true);
 }
 document.addEventListener('click',async ev=>{const b=ev.target.closest&&ev.target.closest('[data-eta]');if(!b)return;
   const p=adm.pedidos.find(x=>x.id===b.dataset.eta);if(!p)return;const box=document.getElementById('eta-'+p.id);
