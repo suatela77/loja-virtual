@@ -1528,7 +1528,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 (function(){try{if(/^#\/admin/.test(location.hash)||ls.get('loja_sess'))return;let v=localStorage.getItem('loja_vid');if(!v){v=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,'');localStorage.setItem('loja_vid',v)}
-if(sessionStorage.getItem('loja_vst'))return;sessionStorage.setItem('loja_vst','1');rpc('loja_visita',{p_vid:v,p_pag:(location.hash||'#/').slice(0,60)}).catch(()=>{})}catch(e){}})();
+if(navigator.webdriver||/bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|lighthouse|pingdom|uptime|monitor|curl|python|node-fetch|go-http/i.test(navigator.userAgent||''))return;if(sessionStorage.getItem('loja_vst'))return;sessionStorage.setItem('loja_vst','1');let rf='';try{rf=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,''):'direto'}catch(e){rf='?'}rpc('loja_visita',{p_vid:v,p_pag:((location.hash||'#/').slice(0,30)+' <'+rf).slice(0,60)}).catch(()=>{})}catch(e){}})();
 load().then(route);
 </script>
 </body>
