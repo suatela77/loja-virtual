@@ -897,6 +897,13 @@ function paradosHtml(){const lim=Date.now()-DIAS_PARADO*864e5;
   if(!l.length)return '';
   return `<details class="box" style="background:linear-gradient(135deg,#fff7ed,#fef3c7);padding:0;overflow:hidden;border:2px solid #fcd34d"><summary style="cursor:pointer;padding:14px 16px;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:18px;font-weight:900;color:#92400e;width:100%">⏰ PEDIDOS PARADOS</span><span style="font-weight:800;color:#fff;background:#d97706;border-radius:999px;padding:3px 10px;font-size:13px">${l.length} sem pagamento há mais de ${DIAS_PARADO} dias</span><span style="margin-left:auto;font-weight:800;color:#92400e;font-size:13px">VER ▾</span></summary>
   <div style="padding:2px 16px 12px"><p class="muted" style="font-size:13px;margin:4px 0">Esses pedidos estão segurando produtos no estoque. Cobre o cliente ou cancele (o estoque volta).</p>${l.map(p=>{const d=Math.floor((Date.now()-new Date(p.created_at))/864e5);return `<div style="padding:10px 0;border-top:1px solid #fcd34d"><div style="font-weight:800;color:#3b1d4a">${h(p.cliente_nome)}</div><div class="muted" style="font-size:13px">Pedido ${h(p.codigo)} · ${dbr(p.created_at)} · há ${d} dias · <b>${brl(aReceber(p))}</b></div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn small" style="background:#d97706;flex:1" data-cb="${p.id}">📣 Cobrar</button><button class="btn small" style="background:#e11d48;flex:1" data-cx="${p.id}">❌ Cancelar</button></div></div>`}).join('')}</div></details>`}
+function quitaEdicao(p,status,novoTotal){if(!p||status!=='pago')return {};const l=pagLista(p);if(p.pago_valor==null&&!l.length)return {};
+  let soma=R2(l.reduce((t,x)=>t+x.v,0));let dif=R2(novoTotal-soma);if(Math.abs(dif)<0.005)return {};
+  const o=l.map(x=>({v:R2(x.v),em:x.em}));
+  if(!o.length)o.push({v:R2(novoTotal),em:p.pago_em||null});
+  else{while(dif<-0.005&&o.length){const u=o[o.length-1];if(u.v+dif>0.004){u.v=R2(u.v+dif);dif=0}else{dif=R2(dif+u.v);o.pop()}}
+    if(dif>0.005){if(o.length)o[o.length-1].v=R2(o[o.length-1].v+dif);else o.push({v:R2(dif),em:p.pago_em||null})}}
+  return {pagamentos:o,pago_valor:R2(o.reduce((t,x)=>t+x.v,0))}}
 function pagLista(p){if(Array.isArray(p.pagamentos))return p.pagamentos.map(x=>({v:Number(x.v)||0,em:x.em||null}));
   return p.pago_valor!=null&&Number(p.pago_valor)>0?[{v:Number(p.pago_valor),em:p.pago_em||null,ant:true}]:[]}
 function nxOn(){try{return localStorage.getItem('cb_nx')!=='0'}catch(e){return true}}
@@ -1102,7 +1109,7 @@ function aPedidoForm(){
     window.__semPag=0;
     $('#npsv').disabled=true;$('#npse').disabled=true;$('#npsv').textContent='Salvando...';
     try{
-      if(n.edit){await patchPed(n.edit,{cliente_nome:nome,cliente_tel:tel||'-',endereco:end,obs:((n.tipo==='atacado'?'[ATACADO] ':'')+n.obs.trim()).trim(),itens,total:npTotal(n),status:n.status,pagamento,entrega_data:n.edata||null,entrega_periodo:n.eper||null,...snp(itens),...datasPed(n)});
+      if(n.edit){await patchPed(n.edit,{cliente_nome:nome,cliente_tel:tel||'-',endereco:end,obs:((n.tipo==='atacado'?'[ATACADO] ':'')+n.obs.trim()).trim(),itens,total:npTotal(n),status:n.status,pagamento,entrega_data:n.edata||null,entrega_periodo:n.eper||null,...snp(itens),...datasPed(n),...quitaEdicao(adm.pedidos.find(x=>x.id===n.edit),n.status,npTotal(n))});
         adm.pedidos=await api('/rest/v1/loja_pedidos?select=*&order=created_at.desc');adm.np=null;toast(window.__semPag?'Pedido salvo, mas falta rodar o comando no Supabase para guardar a forma de pagamento':'Pedido atualizado! ✅');if(env)posEnvio(n.codigo,nome,tel,itens,npTotal(n),n.edata,n.eper);else drawAdmin();return}
       if(!cli&&n.salvar){const r=await api('/rest/v1/loja_clientes',{method:'POST',json:{nome,tel,endereco:end},headers:{Prefer:'return=representation'}});if(r&&r[0])cid=r[0].id;adm.clientes=await api('/rest/v1/loja_clientes?select=*&order=nome.asc')}
       const codigo=Array.from(crypto.getRandomValues(new Uint8Array(4))).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
