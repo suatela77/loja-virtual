@@ -1,0 +1,17 @@
+name: Diagnóstico banco
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: iwbkglmwljnuughdmpmz
+    steps:
+      - name: Triggers e funções do estoque (somente leitura)
+        run: |
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
+          echo "=== triggers"; q "select tgrelid::regclass t, tgname, pg_get_triggerdef(oid) d from pg_trigger where not tgisinternal and tgrelid::regclass::text like 'public.loja_%'" | jq -r 'if type=="array" then .[]|"\(.t) | \(.tgname)\n  \(.d)" else . end'
+          echo "=== funções"; q "select p.proname, pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (p.proname ilike '%estoque%' or p.proname ilike '%pedido%')" | jq -r 'if type=="array" then .[]|"--- \(.proname)\n\(.d)" else . end'
