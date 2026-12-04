@@ -720,7 +720,7 @@ async function vAdmin(){
 }
 function sair(){sess=null;ls.set('loja_sess',null);location.hash='#/'}
 function drawAdmin(){
-  const pend=adm.pedidos.filter(p=>p.status==='aguardando_pagamento'||p.status==='comprovante_enviado').length;
+  const pend=adm.pedidos.filter(p=>!p.arquivado&&(p.status==='aguardando_pagamento'||p.status==='comprovante_enviado')).length;
   $('#app').innerHTML=`<div class="wrap"><div class="tabs">
   <button class="chip ${adm.tab==='pedidos'?'on':''}" data-t="pedidos">📦 Pedidos${pend?` (${pend})`:''}</button>
   <button class="chip ${adm.tab==='clientes'?'on':''}" data-t="clientes">👥 Clientes</button>
