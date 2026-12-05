@@ -611,8 +611,8 @@ function vCarrinho(){
   <label for="co">Observação (opcional)</label><input class="f" id="co">
   <p class="muted">Você finaliza pelo WhatsApp e combina o pagamento direto com a loja. 💬</p></div>
   <button class="btn green block" id="fin">Finalizar pelo WhatsApp 💬</button>
-  <p class="muted" style="text-align:center;margin:14px 0 6px">Quer só saber o valor, sem fechar o pedido?</p>
-  <button class="btn violet block" id="orc">📋 Pedir orçamento pelo WhatsApp</button><p style="height:30px"></p></div>`;
+  <p class="muted" style="text-align:center;margin:14px 0 6px">Quer só saber o valor, sem fechar o pedido? Veja seu orçamento pronto:</p>
+  <button class="btn violet block" id="orc">📋 Fazer meu orçamento</button><p style="height:30px"></p></div>`;
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=cart.find(x=>x.id===b.dataset.m);i.qtd--;if(i.qtd<1)cart=cart.filter(x=>x!==i);cup=null;saveCart();vCarrinho()});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{cart.find(x=>x.id===b.dataset.p).qtd++;cup=null;saveCart();vCarrinho()});
   $('#fin').onclick=finalizar;$('#orc').onclick=orcamento;
@@ -625,13 +625,24 @@ function vCarrinho(){
   if(freteOn()){$('#fcalc').onclick=calcFrete;$('#fgps').onclick=minhaLocalizacao;$('#fmapa').onclick=()=>escolherNoMapa(fr&&fr.pt||null,pt=>freteNoPonto(pt,'Local marcado no mapa'));freteUI()}
 }
 function orcamento(){
-  const nome=$('#cn').value.trim(),tel=$('#ct').value.trim();
-  if(!nome||!tel){toast('Preencha nome e WhatsApp');return}
-  if(!cfg.whatsapp){toast('A loja ainda não configurou o WhatsApp');return}
-  ls.set('loja_cli',{nome,tel,end:$('#ce').value});
+  if($('#cn'))ls.set('loja_cli',{nome:$('#cn').value.trim(),tel:$('#ct').value.trim(),end:$('#ce').value,obs:$('#co')?$('#co').value:''});
+  location.hash='#/orcamento'}
+function vOrcamento(){
+  cart=cart.filter(i=>prod(i.id)&&noCat(prod(i.id)));
+  if(!cart.length){$('#app').innerHTML=`<div class="wrap empty"><div class="big">📋</div><h2>Seu orçamento está vazio</h2><p class="muted">Escolha os produtos na vitrine e depois toque em “Fazer meu orçamento” no carrinho.</p><a class="btn" href="#/">Ver produtos</a></div>`;return}
+  const me=ls.get('loja_cli',{});
+  const hoje=new Date(),val=new Date(hoje.getTime()+7*864e5),df=d=>d.toLocaleDateString('pt-BR');
+  const tot=Math.max(0,cartTotal()+freteVal()-cupVal());
   const linhas=cart.map(i=>{const p=prod(i.id);return `• ${i.qtd}x ${p.nome} (${brl(pv(p))} cada) — ${brl(pv(p)*i.qtd)}`}).join('\n');
-  const txt=`Olá! Gostaria de um *orçamento*${ATAC?' (ATACADO)':''} na ${cfg.nome} 📋\n\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal estimado: ${brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}\nNome: ${nome}\nWhatsApp: ${tel}${$('#ce').value?'\nEndereço: '+$('#ce').value:''}${$('#co').value?'\nObs: '+$('#co').value:''}\n\nPode me passar o valor final e as condições?`;
-  location.href=waLink(txt)}
+  const txt=`Olá! Fiz um *orçamento* no site da ${cfg.nome} 📋\n\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal: ${brl(tot)}\n${me.nome?'Nome: '+me.nome+'\n':''}${me.tel?'WhatsApp: '+me.tel+'\n':''}${me.end?'Endereço: '+me.end+'\n':''}${me.obs?'Obs: '+me.obs+'\n':''}\nPode confirmar os valores e as condições?`;
+  $('#app').innerHTML=`<div class="wrap"><div class="recibo"><div style="text-align:center"><h2>🦊 ${h(cfg.nome)}</h2><b>ORÇAMENTO</b><div class="muted">Data ${df(hoje)} · Válido até ${df(val)}</div></div>
+  ${me.nome||me.tel||me.end?`<p><b>Cliente:</b> ${h(me.nome||'')}${me.tel?'<br><b>Telefone:</b> '+h(me.tel):''}${me.end?'<br><b>Entrega:</b> '+h(me.end):''}</p>`:''}
+  <table>${cart.map(i=>{const p=prod(i.id);return `<tr><td>${i.qtd} x ${h(p.nome)}<div class="muted" style="font-size:13px">${brl(pv(p))} cada</div></td><td>${brl(pv(p)*i.qtd)}</td></tr>`}).join('')}
+  ${cup?`<tr><td>Cupom ${h(cup.codigo)}</td><td>−${brl(cupVal())}</td></tr>`:''}${fr?`<tr><td>${h(fr.desc||'Frete')}</td><td>${brl(fr.valor)}</td></tr>`:''}
+  <tr><td><b>TOTAL</b></td><td><b style="font-size:20px">${brl(tot)}</b></td></tr></table>
+  ${fr?'':'<p class="muted" style="font-size:13px">Frete não incluído. Calcule no carrinho para ver o total com entrega.</p>'}
+  <p class="muted" style="text-align:center;font-size:13px">Valores sujeitos a confirmação de estoque. Orçamento válido por 7 dias.</p></div>
+  <div class="noprint" style="max-width:520px;margin:0 auto;display:grid;gap:10px"><a class="btn green" href="${waLink(txt)}">Enviar orçamento pelo WhatsApp 💬</a><button class="btn violet" onclick="window.print()">Salvar em PDF / Imprimir</button><a class="btn" href="#/carrinho">Fechar pedido agora 🛒</a><a class="btn ghost" href="#/carrinho">Editar itens</a><p style="height:30px"></p></div></div>`}
 async function finalizar(){
   const nome=$('#cn').value.trim(),tel=$('#ct').value.trim();
   if(!nome||!tel){toast('Preencha nome e WhatsApp');return}
@@ -1582,7 +1593,7 @@ function route(){
   const z=$('#zap');if(z)z.classList.toggle('off',/^#\/(recibo|admin)/.test(location.hash));
   const [,a,b]=(location.hash||'#/').split('/');window.scrollTo(0,0);
   if(a==='atacado'||a==='varejo'){ATAC=a==='atacado';ls.set('loja_atac',ATAC);cup=null;saveCart();location.hash='#/';return}
-  if(a==='produto')vProduto(b);else if(a==='carrinho')vCarrinho();else if(a==='pedido')vPedido(b);else if(a==='recibo')vRecibo(b);else if(a==='admin')vAdmin();else vHome();
+  if(a==='produto')vProduto(b);else if(a==='carrinho')vCarrinho();else if(a==='orcamento')vOrcamento();else if(a==='pedido')vPedido(b);else if(a==='recibo')vRecibo(b);else if(a==='admin')vAdmin();else vHome();
   if(ATAC&&a!=='admin'&&a!=='recibo')$('#app').insertAdjacentHTML('afterbegin',`<div style="background:linear-gradient(90deg,#0369a1,#0ea5e9);color:#fff;font-weight:800;text-align:center;padding:9px 14px;font-size:15px">🏪 Catálogo de ATACADO · preços para lojistas · <a href="#/varejo" style="color:#fff;text-decoration:underline">sair</a></div>`);
 }
 addEventListener('hashchange',route);
