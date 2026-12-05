@@ -558,6 +558,17 @@ async function freteCore(cep,num,txt){
   let alt=null;const cd=String(cep||'').replace(/\D/g,'');
   if(cd.length===8){try{const cc=await cepCoord(cd);if(cc&&hav(cc,d0.pt)>1.5){const d2=await distKm(o.pt,cc);alt={...calc(d2.km),dif:Math.round(hav(cc,d0.pt)*10)/10,pt:cc}}}catch(e){}}
   return{tipo:'entrega',km,min:d.min,valor,alt,alts:d0.alts||null,esc:d0.esc||null,opt:o.pt,um:Math.round(d.km*10)/10,ori:(o.end&&o.end!=='Local escolhido')?o.end:'Localização da loja (marcada no mapa)',end:d0.end,pt:d0.pt,desc:`Frete (${km.toString().replace('.',',')} km)`,aprox:d0.aprox||o.aprox||!d.exato}}
+function freteBoxHTML(){return freteOn()?`<div class="box"><h3>Entrega 🚚</h3>
+  <div id="fbox">
+  <label for="fcep">CEP</label><input class="f" id="fcep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code">
+  <label for="fend">Não sabe o CEP? Digite o endereço</label><input class="f" id="fend" placeholder="Rua, número e bairro" autocomplete="off">
+    <label for="fnum">Número / complemento</label><input class="f" id="fnum" placeholder="Ex.: 120, apto 3">
+  <p></p><button class="btn violet block" id="fcalc">Calcular frete</button>
+  <div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost grow" id="fgps" type="button">📍 Usar minha localização</button><button class="btn ghost grow" id="fmapa" type="button">🗺️ Marcar no mapa</button></div>
+  <p class="muted" style="font-size:13px">Dica: se estiver no local da entrega, toque em <b>Usar minha localização</b>. Assim a entrega chega no ponto certo.</p>
+  <p class="muted" id="fmsg"></p></div>
+  <div id="fres" style="margin-top:8px"></div></div>`:''}
+function freteBind(){if(!freteOn())return;$('#fcalc').onclick=calcFrete;$('#fgps').onclick=minhaLocalizacao;$('#fmapa').onclick=()=>escolherNoMapa(fr&&fr.pt||null,pt=>freteNoPonto(pt,'Local marcado no mapa'));freteUI()}
 async function calcFrete(){
   const msg=$('#fmsg'),btn=$('#fcalc');
   btn.disabled=true;btn.textContent='Calculando...';msg.textContent='';
@@ -586,7 +597,7 @@ function freteUI(){
     const fc=$('#fcorr');if(fc)fc.onclick=()=>escolherNoMapa(fr.pt,pt=>freteNoPonto(pt,'Local marcado no mapa'))}
   else el.innerHTML='';
   const t=$('#tt');if(t)t.textContent=brl(Math.max(0,cartTotal()+freteVal()-cupVal()));
-  const l=$('#tfr');if(l)l.innerHTML=fr?`<div class="row"><span class="grow">Frete</span><b>${brl(fr.valor)}</b></div>`:''}
+  const l=$('#tfr');if(l)l.innerHTML=fr?`<div class="row"><span class="grow">Frete</span><b>${brl(fr.valor)}</b></div>`:'';if(window.orcDoc&&$('#odoc'))orcDoc()}
 function vCarrinho(){
   {const n0=cart.length;cart=cart.filter(i=>prod(i.id)&&noCat(prod(i.id)));saveCart();if(cart.length<n0&&ATAC)setTimeout(()=>toast('Tirei do carrinho o que não é vendido no atacado'),300)}
   if(!cart.length){$('#app').innerHTML=`<div class="wrap empty"><div class="big">🛒</div><h2>Seu carrinho está vazio</h2><p class="muted">Escolha algo lindo na vitrine!</p><a class="btn" href="#/">Ver produtos</a></div>`;return}
@@ -595,16 +606,7 @@ function vCarrinho(){
   <div class="box">${cart.map(i=>{const p=prod(i.id);return `<div class="row" style="margin:10px 0"><div class="th">${foto(p)?`<img src="${h(foto(p))}" alt="">`:'🎁'}</div><div class="grow"><b>${h(p.nome)}</b><div class="price" style="font-size:18px">${brl(pv(p)*i.qtd)}</div></div><div class="qty"><button data-m="${p.id}">−</button><b>${i.qtd}</b><button data-p="${p.id}">+</button></div></div>`}).join('')}
   <hr style="border:0;border-top:2px dashed #eadcff"><div id="tfr"></div><div id="tcp">${cup?`<div class="row"><span class="grow">Cupom ${h(cup.codigo)}</span><b style="color:#16a34a">−${brl(cupVal())}</b></div>`:''}</div><div class="row"><b class="grow">Total</b><span class="price" style="font-size:28px" id="tt">${brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}</span></div></div>
   ${ATAC?'':''}<div class="box" ${ATAC?'hidden':''}><h3>Cupom de desconto 🎟️</h3><div class="row" style="gap:8px"><input class="f grow" id="cup" placeholder="Digite seu cupom" autocapitalize="characters" value="${cup?h(cup.codigo):''}"><button class="btn violet" id="cupb" style="flex:none">Aplicar</button></div><p class="muted" id="cupm"></p></div>
-  ${freteOn()?`<div class="box"><h3>Entrega 🚚</h3>
-  <div id="fbox">
-  <label for="fcep">CEP</label><input class="f" id="fcep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code">
-  <label for="fend">Não sabe o CEP? Digite o endereço</label><input class="f" id="fend" placeholder="Rua, número e bairro" autocomplete="off">
-    <label for="fnum">Número / complemento</label><input class="f" id="fnum" placeholder="Ex.: 120, apto 3">
-  <p></p><button class="btn violet block" id="fcalc">Calcular frete</button>
-  <div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost grow" id="fgps" type="button">📍 Usar minha localização</button><button class="btn ghost grow" id="fmapa" type="button">🗺️ Marcar no mapa</button></div>
-  <p class="muted" style="font-size:13px">Dica: se estiver no local da entrega, toque em <b>Usar minha localização</b>. Assim a entrega chega no ponto certo.</p>
-  <p class="muted" id="fmsg"></p></div>
-  <div id="fres" style="margin-top:8px"></div></div>`:''}
+  ${freteBoxHTML()}
   <div class="box"><h3>Seus dados</h3>
   <label for="cn">Seu nome</label><input class="f" id="cn" value="${h(me.nome||'')}" autocomplete="name">
   <label for="ct">Seu WhatsApp</label><input class="f" id="ct" type="tel" value="${h(me.tel||'')}" autocomplete="tel" placeholder="(22) 99999-9999">
@@ -623,27 +625,47 @@ function vCarrinho(){
       else{cup=null;$('#tcp').innerHTML='';const msg=(r&&r.msg)||'Cupom inválido';const mm=/mínima de R\$\s*([\d.,]+)/.exec(msg);
         if(mm){const min=parseFloat(mm[1]);const falta=Math.max(0,min-cartTotal());$('#cupm').innerHTML=`<div style="background:#fff1f2;border:2px solid #fb7185;border-radius:14px;padding:12px 14px;color:#9f1239"><div style="font-weight:900;font-size:16px">⚠️ Compra mínima de ${brl(min)} para este cupom</div><div style="font-weight:700;margin-top:4px">Faltam ${brl(falta)} para você usar o cupom ${h(c)}.</div><a class="btn green block" href="#/" style="margin-top:10px">🛍️ Continuar comprando</a></div>`}
         else $('#cupm').innerHTML=`<div style="background:#fff1f2;border:2px solid #fb7185;border-radius:14px;padding:10px 14px;color:#9f1239;font-weight:800">⚠️ ${h(msg)}</div>`}freteUI();$('#tt').textContent=brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}catch(e){$('#cupm').textContent='Não consegui conferir o cupom agora.'}$('#cupb').disabled=false};
-  if(freteOn()){$('#fcalc').onclick=calcFrete;$('#fgps').onclick=minhaLocalizacao;$('#fmapa').onclick=()=>escolherNoMapa(fr&&fr.pt||null,pt=>freteNoPonto(pt,'Local marcado no mapa'));freteUI()}
+  freteBind();
 }
 function orcamento(){
   if($('#cn'))ls.set('loja_cli',{nome:$('#cn').value.trim(),tel:$('#ct').value.trim(),end:$('#ce').value,obs:$('#co')?$('#co').value:''});
   location.hash='#/orcamento'}
-function vOrcamento(){
-  cart=cart.filter(i=>prod(i.id)&&noCat(prod(i.id)));
-  if(!cart.length){$('#app').innerHTML=`<div class="wrap empty"><div class="big">📋</div><h2>Seu orçamento está vazio</h2><p class="muted">Escolha os produtos na vitrine e depois toque em “Fazer meu orçamento” no carrinho.</p><a class="btn" href="#/">Ver produtos</a></div>`;return}
-  const me=ls.get('loja_cli',{});
-  const hoje=new Date(),val=new Date(hoje.getTime()+7*864e5),df=d=>d.toLocaleDateString('pt-BR');
-  const tot=Math.max(0,cartTotal()+freteVal()-cupVal());
+function orcVals(){const me=ls.get('loja_cli',{});const g=id=>$(id)?$(id).value:null;
+  return {nome:(g('#cn')??me.nome??'').trim(),tel:(g('#ct')??me.tel??'').trim(),end:(g('#ce')??me.end??'').trim(),obs:(g('#co')??me.obs??'').trim()}}
+function orcTotal(){return Math.max(0,cartTotal()+freteVal()-cupVal())}
+function orcTexto(){const v=orcVals();
   const linhas=cart.map(i=>{const p=prod(i.id);return `• ${i.qtd}x ${p.nome} (${brl(pv(p))} cada) — ${brl(pv(p)*i.qtd)}`}).join('\n');
-  const txt=`Olá! Fiz um *orçamento* no site da ${cfg.nome} 📋\n\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal: ${brl(tot)}\n${me.nome?'Nome: '+me.nome+'\n':''}${me.tel?'WhatsApp: '+me.tel+'\n':''}${me.end?'Endereço: '+me.end+'\n':''}${me.obs?'Obs: '+me.obs+'\n':''}\nPode confirmar os valores e as condições?`;
-  $('#app').innerHTML=`<div class="wrap"><div class="recibo"><div style="text-align:center"><h2>🦊 ${h(cfg.nome)}</h2><b>ORÇAMENTO</b><div class="muted">Data ${df(hoje)} · Válido até ${df(val)}</div></div>
-  ${me.nome||me.tel||me.end?`<p><b>Cliente:</b> ${h(me.nome||'')}${me.tel?'<br><b>Telefone:</b> '+h(me.tel):''}${me.end?'<br><b>Entrega:</b> '+h(me.end):''}</p>`:''}
+  return `Olá! Fiz um *orçamento* no site da ${cfg.nome} 📋\n\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal: ${brl(orcTotal())}\n${v.nome?'Nome: '+v.nome+'\n':''}${v.tel?'WhatsApp: '+v.tel+'\n':''}${v.end?'Endereço: '+v.end+'\n':''}${v.obs?'Obs: '+v.obs+'\n':''}\nPode confirmar os valores e as condições?`}
+function orcDoc(){
+  const el=$('#odoc');if(!el)return;const v=orcVals();
+  ls.set('loja_cli',{nome:v.nome,tel:v.tel,end:v.end,obs:v.obs});
+  const hoje=new Date(),val=new Date(hoje.getTime()+7*864e5),df=d=>d.toLocaleDateString('pt-BR');
+  el.innerHTML=`<div class="recibo"><div style="text-align:center"><h2>🦊 ${h(cfg.nome)}</h2><b>ORÇAMENTO</b><div class="muted">Data ${df(hoje)} · Válido até ${df(val)}</div></div>
+  ${v.nome||v.tel||v.end?`<p>${[v.nome?'<b>Cliente:</b> '+h(v.nome):'',v.tel?'<b>Telefone:</b> '+h(v.tel):'',v.end?'<b>Entrega:</b> '+h(v.end):''].filter(Boolean).join('<br>')}</p>`:''}
   <table>${cart.map(i=>{const p=prod(i.id);return `<tr><td>${i.qtd} x ${h(p.nome)}<div class="muted" style="font-size:13px">${brl(pv(p))} cada</div></td><td>${brl(pv(p)*i.qtd)}</td></tr>`}).join('')}
-  ${cup?`<tr><td>Cupom ${h(cup.codigo)}</td><td>−${brl(cupVal())}</td></tr>`:''}${fr?`<tr><td>${h(fr.desc||'Frete')}</td><td>${brl(fr.valor)}</td></tr>`:''}
-  <tr><td><b>TOTAL</b></td><td><b style="font-size:20px">${brl(tot)}</b></td></tr></table>
-  ${fr?'':'<p class="muted" style="font-size:13px">Frete não incluído. Calcule no carrinho para ver o total com entrega.</p>'}
-  <p class="muted" style="text-align:center;font-size:13px">Valores sujeitos a confirmação de estoque. Orçamento válido por 7 dias.</p></div>
-  <div class="noprint" style="max-width:520px;margin:0 auto;display:grid;gap:10px"><a class="btn green" href="${waLink(txt)}">Enviar orçamento pelo WhatsApp 💬</a><button class="btn violet" onclick="window.print()">Salvar em PDF / Imprimir</button><a class="btn" href="#/carrinho">Fechar pedido agora 🛒</a><a class="btn ghost" href="#/carrinho">Editar itens</a><p style="height:30px"></p></div></div>`}
+  ${cup?`<tr><td>Cupom ${h(cup.codigo)}</td><td>−${brl(cupVal())}</td></tr>`:''}${fr?`<tr><td>${h(fr.desc||'Frete')}${fr.km?' ('+String(fr.km).replace('.',',')+' km)':''}</td><td>${brl(fr.valor)}</td></tr>`:''}
+  <tr><td><b>TOTAL</b></td><td><b style="font-size:20px">${brl(orcTotal())}</b></td></tr></table>
+  ${freteOn()&&!fr?'<div class="noprint" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;color:#9a3412;font-weight:800">⚠️ Este total ainda NÃO inclui a entrega. Preencha o endereço acima e toque em “Calcular frete”.</div><p class="muted" style="font-size:13px">Frete não incluído.</p>':''}
+  <p class="muted" style="text-align:center;font-size:13px">Valores sujeitos a confirmação de estoque. Orçamento válido por 7 dias.</p></div>`}
+function vOrcamento(){
+  cart=cart.filter(i=>prod(i.id)&&noCat(prod(i.id)));saveCart();
+  if(!cart.length){$('#app').innerHTML=`<div class="wrap empty"><div class="big">📋</div><h2>Seu orçamento está vazio</h2><p class="muted">Escolha os produtos na vitrine, depois volte aqui para ver o valor com a entrega.</p><a class="btn" href="#/">Ver produtos</a></div>`;return}
+  const me=ls.get('loja_cli',{});
+  $('#app').innerHTML=`<div class="wrap"><h2 style="margin:16px 0" class="noprint">Meu orçamento 📋</h2>
+  <div class="box noprint"><h3>Produtos</h3>${cart.map(i=>{const p=prod(i.id);return `<div class="row" style="margin:10px 0"><div class="th">${foto(p)?`<img src="${h(foto(p))}" alt="">`:'🎁'}</div><div class="grow"><b>${h(p.nome)}</b><div class="price" style="font-size:18px">${brl(pv(p)*i.qtd)}</div></div><div class="qty"><button data-m="${p.id}">−</button><b>${i.qtd}</b><button data-p="${p.id}">+</button></div></div>`}).join('')}<a class="btn ghost small" href="#/">+ Adicionar mais produtos</a></div>
+  <div class="box noprint"><h3>Seus dados</h3>
+  <label for="cn">Seu nome (opcional)</label><input class="f" id="cn" value="${h(me.nome||'')}" autocomplete="name">
+  <label for="ct">Seu WhatsApp (opcional)</label><input class="f" id="ct" type="tel" value="${h(me.tel||'')}" autocomplete="tel" placeholder="(22) 99999-9999">
+  <label for="ce">Endereço de entrega</label><textarea class="f" id="ce" rows="2">${h(me.end||'')}</textarea>
+  <label for="co">Observação (opcional)</label><input class="f" id="co" value="${h(me.obs||'')}"></div>
+  <div class="noprint">${freteBoxHTML()}</div>
+  <div id="odoc"></div>
+  <div class="noprint" style="max-width:520px;margin:0 auto;display:grid;gap:10px"><button class="btn green" id="owa">Enviar orçamento pelo WhatsApp 💬</button><button class="btn violet" onclick="window.print()">Salvar em PDF / Imprimir</button><a class="btn" href="#/carrinho" id="ofech">Fechar pedido agora 🛒</a><p style="height:30px"></p></div></div>`;
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=cart.find(x=>x.id===b.dataset.m);i.qtd--;if(i.qtd<1)cart=cart.filter(x=>x!==i);cup=null;saveCart();vOrcamento()});
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{cart.find(x=>x.id===b.dataset.p).qtd++;cup=null;saveCart();vOrcamento()});
+  ['#cn','#ct','#ce','#co'].forEach(id=>$(id).oninput=orcDoc);
+  $('#owa').onclick=()=>{if(!cfg.whatsapp){toast('A loja ainda não configurou o WhatsApp');return}orcDoc();location.href=waLink(orcTexto())};
+  freteBind();orcDoc()}
 async function finalizar(){
   const nome=$('#cn').value.trim(),tel=$('#ct').value.trim();
   if(!nome||!tel){toast('Preencha nome e WhatsApp');return}
