@@ -385,7 +385,7 @@ function vHome(){
   <section class="hero"><div class="wrap"><div class="heroflex"><div><h1>${h(cfg.nome)}</h1><p>${h(cfg.slogan)}</p></div><div class="mascote"><img src="raposa.png" alt="Raposa mascote"></div></div>
   <div class="search"><input id="q" placeholder="O que você procura?" value="${h(busca)}"><button class="btn small" id="qb">Buscar</button></div></div></section>
   <svg class="wave" viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#fff7fb" d="M0 50 C240 100 480 0 720 40 C960 80 1200 10 1440 50 L1440 90 L0 90Z"/></svg>
-  <div class="wrap"><div class="perks" style="grid-template-columns:repeat(2,1fr)"><div class="perk"><span>🚚</span>${freteOn()?"Entrega em Cabo Frio e região":"Entrega ou retirada"}</div><div class="perk"><span>💬</span>Compra fácil pelo WhatsApp</div><div class="perk"><span>💸</span>Pague com Pix</div><div class="perk"><span>🤝</span>Atendimento direto no WhatsApp</div></div></div>
+  <div class="wrap"><div class="perks" style="grid-template-columns:repeat(2,1fr)"><div class="perk"><span>🚚</span>Entrega em Cabo Frio e região</div><div class="perk"><span>💬</span>Compra fácil pelo WhatsApp</div><div class="perk"><span>💸</span>Pague com Pix</div><div class="perk"><span>🤝</span>Atendimento direto no WhatsApp</div></div></div>
   <div class="wrap"><div style="margin:4px 0 10px;padding:14px 16px;border-radius:18px;background:#ecfdf5;border:2px solid #34d399;color:#065f46;font-weight:800;line-height:1.35"><div style="font-size:17px">🚚 Entrega própria, rápida e segura</div><div style="font-weight:700;font-size:14px;margin-top:4px">📍 Entrega no mesmo dia até 10 km do nosso ponto de saída.<br>☀️ Pediu de manhã? Entregamos à tarde.<br>🌙 Pediu à tarde? Entrega no mesmo dia ou no dia seguinte.<br>Acima de 10 km, a data da entrega é combinada pelo WhatsApp.</div></div></div>
   <div class="chips"><button class="chip ${!cat?'on':''}" data-c="">✨ Tudo</button>${cats.map(c=>`<button class="chip ${cat===c?'on':''}" data-c="${h(c)}">${h(c)}</button>`).join('')}</div>
   <div class="wrap"><h2 class="sec">${cat?h(cat):'Nossos produtos'} 🛍️</h2>${lista.length?`<div class="grid">${lista.map((p,i)=>card(p,i)).join('')}</div>`:(loadErr?`<div class="empty"><div class="big">📡</div><h2>Não foi possível carregar</h2><p class="muted">Verifique a internet e tente de novo.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`:`<div class="empty"><div class="big">🎈</div><h2>${ativos.length?'Nada encontrado':'Em breve, novidades!'}</h2><p class="muted">${ativos.length?'Tente outra palavra.':'Os produtos estão sendo preparados.'}</p></div>`)}</div>
@@ -581,12 +581,11 @@ function minhaLocalizacao(){
     ()=>{msg.textContent='Não consegui pegar a localização. Confira se o GPS está ligado ou use “Marcar no mapa”.'},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})}
 function freteUI(){
   const el=$('#fres');if(!el)return;
-  if(fr&&fr.tipo==='retirada')el.innerHTML='🏬 <b>Retirada na loja</b> — sem frete.';
-  else if(fr){el.innerHTML=`🚚 Distância: <b>${String(fr.km).replace('.',',')} km</b>${cfg.frete_volta?' (ida e volta)':''}<br>Frete: <b>${brl(fr.valor)}</b>${fr.aprox?'<br><span class="muted">Valor aproximado (endereço localizado pela região).</span>':''}${fr.um>10?'<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;color:#9a3412;font-weight:800">⚠️ Seu endereço está a mais de 10 km do nosso ponto de saída. A data da entrega deve ser combinada direto pelo WhatsApp.</div>':(fr.um!=null?'<div style="margin-top:6px;color:#065f46;font-weight:800">✅ Entrega no mesmo dia (pedido de manhã, entregamos à tarde).</div>':'')}${fr.pt?`<div class="box" style="background:#f3ecff;margin-top:10px;padding:12px"><b>📍 Confira o local da entrega</b><div class="muted" style="margin:4px 0 8px">${fr.marcado?'Local marcado por você.':'Localizamos o endereço pelo CEP/rua. Se o ponto estiver errado, corrija no mapa.'}</div><div class="row" style="gap:8px"><a class="btn small ghost grow" href="https://www.google.com/maps/search/?api=1&query=${fr.pt.lat},${fr.pt.lon}" target="_blank" rel="noopener">Ver no mapa</a><button class="btn small violet grow" id="fcorr" type="button">Corrigir no mapa</button></div></div>`:''}`;
+  if(fr){el.innerHTML=`🚚 Distância: <b>${String(fr.km).replace('.',',')} km</b>${cfg.frete_volta?' (ida e volta)':''}<br>Frete: <b>${brl(fr.valor)}</b>${fr.aprox?'<br><span class="muted">Valor aproximado (endereço localizado pela região).</span>':''}${fr.um>10?'<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;color:#9a3412;font-weight:800">⚠️ Seu endereço está a mais de 10 km do nosso ponto de saída. A data da entrega deve ser combinada direto pelo WhatsApp.</div>':(fr.um!=null?'<div style="margin-top:6px;color:#065f46;font-weight:800">✅ Entrega no mesmo dia (pedido de manhã, entregamos à tarde).</div>':'')}${fr.pt?`<div class="box" style="background:#f3ecff;margin-top:10px;padding:12px"><b>📍 Confira o local da entrega</b><div class="muted" style="margin:4px 0 8px">${fr.marcado?'Local marcado por você.':'Localizamos o endereço pelo CEP/rua. Se o ponto estiver errado, corrija no mapa.'}</div><div class="row" style="gap:8px"><a class="btn small ghost grow" href="https://www.google.com/maps/search/?api=1&query=${fr.pt.lat},${fr.pt.lon}" target="_blank" rel="noopener">Ver no mapa</a><button class="btn small violet grow" id="fcorr" type="button">Corrigir no mapa</button></div></div>`:''}`;
     const fc=$('#fcorr');if(fc)fc.onclick=()=>escolherNoMapa(fr.pt,pt=>freteNoPonto(pt,'Local marcado no mapa'))}
   else el.innerHTML='';
   const t=$('#tt');if(t)t.textContent=brl(Math.max(0,cartTotal()+freteVal()-cupVal()));
-  const l=$('#tfr');if(l)l.innerHTML=fr?`<div class="row"><span class="grow">${fr.tipo==='retirada'?'Retirada':'Frete'}</span><b>${fr.tipo==='retirada'?'Grátis':brl(fr.valor)}</b></div>`:''}
+  const l=$('#tfr');if(l)l.innerHTML=fr?`<div class="row"><span class="grow">Frete</span><b>${brl(fr.valor)}</b></div>`:''}
 function vCarrinho(){
   {const n0=cart.length;cart=cart.filter(i=>prod(i.id)&&noCat(prod(i.id)));saveCart();if(cart.length<n0&&ATAC)setTimeout(()=>toast('Tirei do carrinho o que não é vendido no atacado'),300)}
   if(!cart.length){$('#app').innerHTML=`<div class="wrap empty"><div class="big">🛒</div><h2>Seu carrinho está vazio</h2><p class="muted">Escolha algo lindo na vitrine!</p><a class="btn" href="#/">Ver produtos</a></div>`;return}
@@ -596,9 +595,7 @@ function vCarrinho(){
   <hr style="border:0;border-top:2px dashed #eadcff"><div id="tfr"></div><div id="tcp">${cup?`<div class="row"><span class="grow">Cupom ${h(cup.codigo)}</span><b style="color:#16a34a">−${brl(cupVal())}</b></div>`:''}</div><div class="row"><b class="grow">Total</b><span class="price" style="font-size:28px" id="tt">${brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}</span></div></div>
   ${ATAC?'':''}<div class="box" ${ATAC?'hidden':''}><h3>Cupom de desconto 🎟️</h3><div class="row" style="gap:8px"><input class="f grow" id="cup" placeholder="Digite seu cupom" autocapitalize="characters" value="${cup?h(cup.codigo):''}"><button class="btn violet" id="cupb" style="flex:none">Aplicar</button></div><p class="muted" id="cupm"></p></div>
   ${freteOn()?`<div class="box"><h3>Entrega 🚚</h3>
-  <label><input type="radio" name="ftipo" value="entrega" ${!fr||fr.tipo!=='retirada'?'checked':''}> Entregar no meu endereço</label>
-  <label><input type="radio" name="ftipo" value="retirada" ${fr&&fr.tipo==='retirada'?'checked':''}> Retirar na loja (sem frete)</label>
-  <div id="fbox" style="${fr&&fr.tipo==='retirada'?'display:none':''}">
+  <div id="fbox">
   <label for="fcep">CEP</label><input class="f" id="fcep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code">
   <label for="fend">Não sabe o CEP? Digite o endereço</label><input class="f" id="fend" placeholder="Rua, número e bairro" autocomplete="off">
     <label for="fnum">Número / complemento</label><input class="f" id="fnum" placeholder="Ex.: 120, apto 3">
@@ -613,23 +610,33 @@ function vCarrinho(){
   <label for="ce">Endereço de entrega (opcional)</label><textarea class="f" id="ce" rows="2">${h(me.end||'')}</textarea>
   <label for="co">Observação (opcional)</label><input class="f" id="co">
   <p class="muted">Você finaliza pelo WhatsApp e combina o pagamento direto com a loja. 💬</p></div>
-  <button class="btn green block" id="fin">Finalizar pelo WhatsApp 💬</button><p style="height:30px"></p></div>`;
+  <button class="btn green block" id="fin">Finalizar pelo WhatsApp 💬</button>
+  <p class="muted" style="text-align:center;margin:14px 0 6px">Quer só saber o valor, sem fechar o pedido?</p>
+  <button class="btn violet block" id="orc">📋 Pedir orçamento pelo WhatsApp</button><p style="height:30px"></p></div>`;
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=cart.find(x=>x.id===b.dataset.m);i.qtd--;if(i.qtd<1)cart=cart.filter(x=>x!==i);cup=null;saveCart();vCarrinho()});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{cart.find(x=>x.id===b.dataset.p).qtd++;cup=null;saveCart();vCarrinho()});
-  $('#fin').onclick=finalizar;
+  $('#fin').onclick=finalizar;$('#orc').onclick=orcamento;
   $('#cupb').onclick=async()=>{const c=$('#cup').value.trim().toUpperCase();if(!c){cup=null;$('#tcp').innerHTML='';freteUI();$('#tt').textContent=brl(cartTotal()+freteVal());$('#cupm').textContent='';return}
     $('#cupb').disabled=true;try{const r=await rpc('loja_checar_cupom',{p_codigo:c,p_subtotal:cartTotal()});
       if(r&&r.ok){cup={codigo:c,desconto:Number(r.desconto)};$('#tcp').innerHTML=`<div class="row"><span class="grow">Cupom ${h(c)}</span><b style="color:#16a34a">−${brl(cupVal())}</b></div>`;$('#cupm').innerHTML='<b style="color:#16a34a">🎉 Cupom aplicado!</b>'}
       else{cup=null;$('#tcp').innerHTML='';const msg=(r&&r.msg)||'Cupom inválido';const mm=/mínima de R\$\s*([\d.,]+)/.exec(msg);
         if(mm){const min=parseFloat(mm[1]);const falta=Math.max(0,min-cartTotal());$('#cupm').innerHTML=`<div style="background:#fff1f2;border:2px solid #fb7185;border-radius:14px;padding:12px 14px;color:#9f1239"><div style="font-weight:900;font-size:16px">⚠️ Compra mínima de ${brl(min)} para este cupom</div><div style="font-weight:700;margin-top:4px">Faltam ${brl(falta)} para você usar o cupom ${h(c)}.</div><a class="btn green block" href="#/" style="margin-top:10px">🛍️ Continuar comprando</a></div>`}
         else $('#cupm').innerHTML=`<div style="background:#fff1f2;border:2px solid #fb7185;border-radius:14px;padding:10px 14px;color:#9f1239;font-weight:800">⚠️ ${h(msg)}</div>`}freteUI();$('#tt').textContent=brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}catch(e){$('#cupm').textContent='Não consegui conferir o cupom agora.'}$('#cupb').disabled=false};
-  if(freteOn()){document.querySelectorAll('[name=ftipo]').forEach(r=>r.onchange=()=>{if(r.checked&&r.value==='retirada'){fr={tipo:'retirada',km:0,valor:0,desc:'Retirada na loja'};$('#fbox').style.display='none'}else if(r.checked){fr=null;$('#fbox').style.display=''}freteUI()});$('#fcalc').onclick=calcFrete;$('#fgps').onclick=minhaLocalizacao;$('#fmapa').onclick=()=>escolherNoMapa(fr&&fr.pt||null,pt=>freteNoPonto(pt,'Local marcado no mapa'));freteUI()}
+  if(freteOn()){$('#fcalc').onclick=calcFrete;$('#fgps').onclick=minhaLocalizacao;$('#fmapa').onclick=()=>escolherNoMapa(fr&&fr.pt||null,pt=>freteNoPonto(pt,'Local marcado no mapa'));freteUI()}
 }
+function orcamento(){
+  const nome=$('#cn').value.trim(),tel=$('#ct').value.trim();
+  if(!nome||!tel){toast('Preencha nome e WhatsApp');return}
+  if(!cfg.whatsapp){toast('A loja ainda não configurou o WhatsApp');return}
+  ls.set('loja_cli',{nome,tel,end:$('#ce').value});
+  const linhas=cart.map(i=>{const p=prod(i.id);return `• ${i.qtd}x ${p.nome} (${brl(pv(p))} cada) — ${brl(pv(p)*i.qtd)}`}).join('\n');
+  const txt=`Olá! Gostaria de um *orçamento*${ATAC?' (ATACADO)':''} na ${cfg.nome} 📋\n\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal estimado: ${brl(Math.max(0,cartTotal()+freteVal()-cupVal()))}\nNome: ${nome}\nWhatsApp: ${tel}${$('#ce').value?'\nEndereço: '+$('#ce').value:''}${$('#co').value?'\nObs: '+$('#co').value:''}\n\nPode me passar o valor final e as condições?`;
+  location.href=waLink(txt)}
 async function finalizar(){
   const nome=$('#cn').value.trim(),tel=$('#ct').value.trim();
   if(!nome||!tel){toast('Preencha nome e WhatsApp');return}
   if(!cfg.whatsapp){toast('A loja ainda não configurou o WhatsApp');return}
-  if(freteOn()&&!fr){toast('Calcule o frete ou escolha retirar na loja');return}
+  if(freteOn()&&!fr){toast('Calcule o frete para continuar');return}
   const b=$('#fin');b.disabled=true;b.textContent='Enviando...';
   ls.set('loja_cli',{nome,tel,end:$('#ce').value});
   try{
@@ -637,7 +644,7 @@ async function finalizar(){
     const endPed=[$('#ce').value.trim(),locTxt?'📍 Localização: '+locTxt:''].filter(Boolean).join('\n');
     const r=await rpc(ATAC?'loja_criar_pedido_atacado':'loja_criar_pedido',{p_nome:nome,p_tel:tel,p_email:'',p_end:endPed,p_obs:$('#co').value,p_itens:cart,...(cup&&!ATAC?{p_cupom:cup.codigo}:{}),...(fr&&fr.valor>0?{p_frete:fr.valor,p_frete_desc:fr.desc}:{})});
     const linhas=cart.map(i=>{const p=prod(i.id);return `• ${i.qtd}x ${p.nome} (${brl(pv(p))} cada) — ${brl(pv(p)*i.qtd)}`}).join('\n');
-    const txt=`Olá! Fiz um pedido${ATAC?' de ATACADO':''} na ${cfg.nome} 🛍️\n\nPedido: ${r.codigo}\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+(fr.tipo==='retirada'?'Retirada na loja — sem frete':fr.desc+' — '+brl(fr.valor)):''}\n\nTotal: ${brl(r.total)}\nNome: ${nome}${$('#ce').value?'\nEndereço: '+$('#ce').value:''}${locTxt?'\n📍 Localização: '+locTxt:''}${$('#co').value?'\nObs: '+$('#co').value:''}\n\nAcompanhar: ${location.origin}/#/pedido/${r.codigo}`;
+    const txt=`Olá! Fiz um pedido${ATAC?' de ATACADO':''} na ${cfg.nome} 🛍️\n\nPedido: ${r.codigo}\n${linhas}${cup?'\n• Cupom '+cup.codigo+' — −'+brl(cupVal()):''}${fr?'\n• '+fr.desc+' — '+brl(fr.valor):''}\n\nTotal: ${brl(r.total)}\nNome: ${nome}${$('#ce').value?'\nEndereço: '+$('#ce').value:''}${locTxt?'\n📍 Localização: '+locTxt:''}${$('#co').value?'\nObs: '+$('#co').value:''}\n\nAcompanhar: ${location.origin}/#/pedido/${r.codigo}`;
     cart=[];fr=null;cup=null;saveCart();
     ls.set('loja_ult',r.codigo);
     location.hash='#/pedido/'+r.codigo;
