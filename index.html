@@ -86,6 +86,7 @@ input.f:focus,textarea.f:focus,select.f:focus{outline:0;border-color:var(--viole
 .fimf{position:fixed;inset:0;z-index:60;background:rgba(20,10,40,.6);display:flex;align-items:flex-end;justify-content:center}
 .fims{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));font-size:18px;line-height:1.45}
 .fims h2{font-size:25px;margin:0 0 6px}.fims .btn{margin-top:12px;font-size:19px;white-space:normal}
+.fimp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.fimp button{padding:13px 6px;border:2px solid #ddd0f5;border-radius:16px;background:#fff;color:var(--ink);font:inherit;font-weight:800;font-size:18px}.fimp button.on{border-color:#16a34a;background:#dcfce7}
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-weight:800;z-index:50;max-width:90%}
 .tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
 .tabs .chip.on{background:var(--pink)}
@@ -783,7 +784,7 @@ const R2=x=>Math.round(x*100)/100;
 const ymd=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ymdISO=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d,12,0,0).toISOString()};
 const dbr=v=>v?new Date(v).toLocaleDateString('pt-BR'):'';
-const PGF={pix:'Pix',debito:'Débito',credito:'Crédito',fiado:'Fiado',misto:'Combinado'};
+const PGF={pix:'Pix',dinheiro:'Dinheiro',debito:'Débito',credito:'Crédito',fiado:'Fiado',misto:'Combinado'};
 const pnum=v=>parseFloat(String(v==null?'':v).replace(',','.'))||0;
 function pgsKey(x){return x.f==='debito'?'debito':x.m==='parcelado'?'credito_'+(x.p||2):'credito_avista'}
 function pgsNovo(v){return{f:'pix',v:v||'',m:'avista',p:2,r:'assume',t:'',fv:''}}
@@ -810,7 +811,7 @@ function pgObj(n,total){if(!n.pf)return null;
   if(o.taxa==='assume'){const t=parseFloat(String(n.pt||'0').replace(',','.'))||0;o.taxa_pct=Math.max(0,Math.min(t,30));o.taxa_valor=R2(total*o.taxa_pct/100);o.liquido=R2(total-o.taxa_valor)}else if(o.taxa==='repassa'){o.taxa_valor=0;o.liquido=R2(total)}
   return o}
 function pgTaxa(p){const g=p&&p.pagamento;return g&&g.taxa==='assume'?Number(g.taxa_valor)||0:0}
-function pgPartLinha(q){let t=(q.forma==='pix'?'⚡ ':q.forma==='fiado'?'📒 ':'💳 ')+PGF[q.forma]+' · <b>'+brl(q.valor)+'</b>';
+function pgPartLinha(q){let t=(q.forma==='pix'?'⚡ ':q.forma==='dinheiro'?'💵 ':q.forma==='fiado'?'📒 ':'💳 ')+PGF[q.forma]+' · <b>'+brl(q.valor)+'</b>';
   if(q.forma==='credito')t+=q.modo==='parcelado'?' em '+q.parcelas+'x':' à vista';
   if(q.forma==='fiado'&&q.venc)t+=' · vence '+dbr(ymdISO(q.venc));
   if(q.taxa==='repassa')t+=' · taxa paga pelo cliente';
@@ -822,14 +823,14 @@ function pgLinha(p){const g=p.pagamento;if(!g||!g.forma)return '';
   if(g.forma==='fiado'&&Array.isArray(g.parc)){const pago=Number(p.pago_valor)||0;let cum=0;const hoje=ymd(new Date());
     const ln=g.parc.map(q=>{cum=R2(cum+q.v);const ok=pago+0.005>=cum;const atr=!ok&&q.d<hoje&&p.status!=='cancelado';return `${ok?'✅':atr?'🔴':'⏳'} ${dbr(ymdISO(q.d))} · ${brl(q.v)}${ok?' · pago':atr?' · <b>vencida</b>':''}`}).join('<br>');
     return `<div class="lucro" style="background:#fef9c3;color:#713f12">📒 <b>Fiado em ${g.parcelas}x</b><br>${ln}</div>`}
-  let t=(g.forma==='pix'?'⚡ ':'💳 ')+PGF[g.forma];
+  let t=(g.forma==='pix'?'⚡ ':g.forma==='dinheiro'?'💵 ':'💳 ')+PGF[g.forma];
   if(g.forma==='credito')t+=g.modo==='parcelado'?' parcelado em '+g.parcelas+'x':' à vista';
   if(g.taxa==='repassa')t+=' · taxa paga pelo cliente na maquininha';
   else if(g.taxa==='assume'&&g.taxa_pct>0)t+=` · taxa ${fmtp(g.taxa_pct)} (−${brl(g.taxa_valor)}) · você recebe <b>${brl(g.liquido)}</b>`;
   return `<div class="lucro" style="background:#eef2ff;color:#3730a3">${t}</div>`}
 function pgForm(n){const tot=npTotal(n);const o=pgObj(n,tot);
   const sel=(id,opts,v)=>`<select class="f" id="${id}">${opts.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('')}</select>`;
-  let x=`<label for="pgf">💳 Forma de pagamento</label>`+sel('pgf',[['','Escolha…'],['pix','Pix'],['debito','Cartão de débito'],['credito','Cartão de crédito'],['fiado','Fiado (a prazo)'],['misto','🔀 Combinar formas (ex.: Pix + cartão)']],n.pf||'');
+  let x=`<label for="pgf">💳 Forma de pagamento</label>`+sel('pgf',[['','Escolha…'],['pix','Pix'],['dinheiro','Dinheiro'],['debito','Cartão de débito'],['credito','Cartão de crédito'],['fiado','Fiado (a prazo)'],['misto','🔀 Combinar formas (ex.: Pix + cartão)']],n.pf||'');
   if(n.pf==='misto')return pgFormMisto(n,tot,o,x);
   if(n.pf==='fiado')x+=`<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" id="pgsd" ${n.fsd?'checked':''} style="width:20px;height:20px"> Sem data de vencimento (o cliente paga quando puder)</label>`;
   if(n.pf==='fiado'&&!n.fsd)x+=`<div class="row" style="gap:8px"><div class="grow"><label for="pgfv">1º vencimento</label><input class="f" id="pgfv" type="date" value="${fvDef(n)}"></div><div style="width:120px"><label for="pgp">Dividir em</label>${sel('pgp',[1,2,3,4,5,6,7,8,9,10,11,12].map(k=>[String(k),k+'x']),String(Math.min(12,Math.max(1,parseInt(n.pp)||1))))}</div></div>`;
@@ -843,7 +844,7 @@ function pgFormMisto(n,tot,o,head){
   const sel=(att,opts,v)=>`<select class="f" ${att}>${opts.map(([k,l])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
   let x=head+`<div style="display:grid;gap:10px;margin-top:8px">`;
   n.pgs.forEach((g,i)=>{
-    x+=`<div style="border:2px solid #c7d2fe;border-radius:14px;padding:10px;background:#f8faff"><div class="row" style="gap:8px;align-items:flex-end"><div class="grow"><label>Forma ${i+1}</label>${sel('data-pgs-f="'+i+'"',[['pix','Pix'],['debito','Cartão de débito'],['credito','Cartão de crédito'],['fiado','Fiado (a prazo)']],g.f)}</div><div style="width:130px"><label>Valor (R$)</label><input class="f" inputmode="decimal" data-pgs-v="${i}" placeholder="0,00" value="${h(g.v||'')}"></div>${n.pgs.length>2?`<button type="button" class="btn" data-pgs-x="${i}" style="background:#e11d48;padding:10px 12px;margin-bottom:10px">🗑️</button>`:''}</div>`;
+    x+=`<div style="border:2px solid #c7d2fe;border-radius:14px;padding:10px;background:#f8faff"><div class="row" style="gap:8px;align-items:flex-end"><div class="grow"><label>Forma ${i+1}</label>${sel('data-pgs-f="'+i+'"',[['pix','Pix'],['dinheiro','Dinheiro'],['debito','Cartão de débito'],['credito','Cartão de crédito'],['fiado','Fiado (a prazo)']],g.f)}</div><div style="width:130px"><label>Valor (R$)</label><input class="f" inputmode="decimal" data-pgs-v="${i}" placeholder="0,00" value="${h(g.v||'')}"></div>${n.pgs.length>2?`<button type="button" class="btn" data-pgs-x="${i}" style="background:#e11d48;padding:10px 12px;margin-bottom:10px">🗑️</button>`:''}</div>`;
     if(g.f==='credito')x+=`<div class="row" style="gap:8px"><div class="grow"><label>Crédito</label>${sel('data-pgs-m="'+i+'"',[['avista','À vista'],['parcelado','Parcelado']],g.m||'avista')}</div>${g.m==='parcelado'?`<div style="width:110px"><label>Parcelas</label>${sel('data-pgs-p="'+i+'"',[2,3,4,5,6,7,8,9,10,11,12].map(k=>[String(k),k+'x']),String(g.p||2))}</div>`:''}</div><label>Taxa da maquininha</label>${sel('data-pgs-r="'+i+'"',[['assume','Eu assumo (sai do que eu recebo)'],['repassa','Repassar ao cliente']],g.r||'assume')}`;
     if(g.f==='debito'||(g.f==='credito'&&g.r!=='repassa'))x+=`<label>Taxa (%)</label><input class="f" inputmode="decimal" data-pgs-t="${i}" placeholder="Ex.: 1,99" value="${h(g.t||'')}">`;
     if(g.f==='fiado')x+=`<label>Vencimento</label><input class="f" type="date" data-pgs-fv="${i}" value="${g.fv||fvDef({})}">`;
@@ -851,7 +852,7 @@ function pgFormMisto(n,tot,o,head){
   x+=`</div><button type="button" class="btn" id="pgsadd" style="background:#4f46e5;margin-top:10px;width:100%">+ Adicionar outra forma</button>`;
   x+=`<div class="muted" id="pgl" style="margin-top:6px">${pgResumo(o)}</div>`;return x}
 function pgResumo(o){if(!o)return '';
-  if(o.forma==='misto'){const f=R2(o.total-o.soma);let t=f>0.005?`⚠️ Falta distribuir <b>${brl(f)}</b> de ${brl(o.total)}`:f<-0.005?`⚠️ Passou <b>${brl(-f)}</b> do total de ${brl(o.total)}`:`✅ Soma certa: ${brl(o.total)}`;if(o.taxa_valor>0)t+=` · Taxas −${brl(o.taxa_valor)} · você recebe <b>${brl(o.liquido)}</b>`;return t}if(o.forma==='pix')return 'Pix: sem taxa, você recebe o valor cheio.';
+  if(o.forma==='misto'){const f=R2(o.total-o.soma);let t=f>0.005?`⚠️ Falta distribuir <b>${brl(f)}</b> de ${brl(o.total)}`:f<-0.005?`⚠️ Passou <b>${brl(-f)}</b> do total de ${brl(o.total)}`:`✅ Soma certa: ${brl(o.total)}`;if(o.taxa_valor>0)t+=` · Taxas −${brl(o.taxa_valor)} · você recebe <b>${brl(o.liquido)}</b>`;return t}if(o.forma==='pix'||o.forma==='dinheiro')return PGF[o.forma]+': sem taxa, você recebe o valor cheio.';
   if(o.forma==='fiado'&&o.semdata)return '📒 Fiado sem data: o cliente paga quando puder. Lance cada pagamento no botão 💵 Pagamento do pedido; o sistema mostra quanto falta.';
   if(o.forma==='fiado')return '📒 Fiado em '+o.parcelas+'x: '+o.parc.map(q=>dbr(ymdISO(q.d))+' '+brl(q.v)).join(' · ')+'. Quando o cliente pagar cada parcela, lance no botão 💵 Pagamento do pedido.';
   if(o.taxa==='repassa')return 'O cliente paga a taxa na maquininha. Você recebe o valor cheio: <b>'+brl(o.liquido)+'</b>';
@@ -991,19 +992,45 @@ function fimJanela(html,acoes){const novo=!fimAberto;if(novo){fimAberto=document
   fimAberto.innerHTML=`<div class="fims" role="dialog" aria-modal="true">${html}</div>`;
   fimAberto.onclick=e=>{if(e.target===fimAberto)fimFechar()};
   Object.entries(acoes).forEach(([k,f])=>{const b=fimAberto.querySelector('[data-fim="'+k+'"]');if(b)b.onclick=async()=>{fimAberto.querySelectorAll('button').forEach(x=>x.disabled=true);await f();if(fimAberto)fimAberto.querySelectorAll('button').forEach(x=>x.disabled=false)}})}
-function perguntaFim(id){const p=adm.pedidos.find(x=>x.id===id);if(!p||p.arquivado||p.status==='cancelado')return;const f=aReceber(p);
+// "Como foi pago?": usa a taxa que o painel já lembra para cada tipo de cartão
+function fimForma(p){const g=p.pagamento||{};const fixo=g.forma==='misto'||g.forma==='fiado';const f=PGF[g.forma]&&!fixo?g.forma:'';
+  return{fixo,f,m:g.modo||'avista',p:g.parcelas>1?g.parcelas:2,r:g.taxa==='repassa'?'repassa':'assume',t:g.taxa_pct!=null?String(g.taxa_pct).replace('.',','):''}}
+function fimBase(p){const f=aReceber(p);return f>0.005&&Number(p.pago_valor)>0?f:Number(p.total)||0}
+function fimPag(p,w){if(w.fixo||!w.f)return p.pagamento||null;const base=fimBase(p),t=Number(p.total)||0;
+  const o=pgObj({pf:w.f,pm:w.m,pp:w.p,pr:w.r,pt:w.t},base);o.liquido=R2(t-(o.taxa==='assume'?o.taxa_valor:0));return o}
+function fimConta(p,w){if(w.fixo)return pgLinha(p);if(!w.f)return '';const o=fimPag(p,w);const L=lucroDe(p);const tx=o.taxa==='assume'?o.taxa_valor:0;const card=w.f==='debito'||w.f==='credito';
+  if(card&&w.r==='assume'&&String(w.t).trim()==='')return '<div class="lucro" style="background:#fff7e6;color:#92400e;margin:8px 0">Digite a taxa da maquininha para descontar.</div>';
+  return `<div class="lucro" style="margin:8px 0">${tx>0?`💳 Taxa: −${brl(tx)}<br>`:w.r==='repassa'&&w.f==='credito'?'💳 Taxa paga pelo cliente<br>':''}Você recebe: <b>${brl(o.liquido)}</b>${L.ok?`<br>💰 Lucro: <b>${brl(R2(L.rec-L.custo-tx))}</b>`:''}</div>`}
+function perguntaFim(id,w){const p=adm.pedidos.find(x=>x.id===id);if(!p||p.arquivado||p.status==='cancelado')return;const f=aReceber(p);w=w||fimForma(p);
+  const lembra=()=>{if((w.f==='debito'||w.f==='credito')&&w.r==='assume')w.t=txLoad()[txKey({pf:w.f,pm:w.m,pp:w.p})]||''};
+  const falta=()=>{if(w.fixo)return '';if(!w.f)return 'Escolha como foi pago';if((w.f==='debito'||w.f==='credito')&&w.r==='assume'&&!/^\d{1,2}([.,]\d{1,2})?$/.test(String(w.t).trim()))return 'Digite a taxa do cartão (se não tiver, coloque 0)';return ''};
+  const vai=ent=>async()=>{const x=(ent||w.f)?falta():'';if(x){toast(x);return}await finalizar(p,ent,w)};
+  const cart=w.f==='debito'||w.f==='credito';
   fimJanela(`<h2>${f>0.005?'Finalizar este pedido?':(p.status==='enviado'?'Mandar para o arquivo?':'Pedido pago! E a entrega?')}</h2><div>${h(p.cliente_nome)} · Pedido ${h(p.codigo)}</div><div style="font-size:26px;font-weight:900;margin:6px 0">${brl(p.total)}</div>
   ${f>0.005?`<div class="lucro" style="background:#fff7e6;color:#92400e;margin:8px 0">⏳ Ainda consta <b>${brl(f)}</b> a receber.</div>`:''}
+  <b style="font-size:20px">Como foi pago${f>0.005&&Number(p.pago_valor)>0?' o que faltava':''}?</b>
+  ${w.fixo?'':`<div class="fimp">${[['pix','⚡ Pix'],['dinheiro','💵 Dinheiro'],['debito','💳 Débito'],['credito','💳 Crédito']].map(([k,l])=>`<button type="button" data-ff="${k}" class="${w.f===k?'on':''}" aria-pressed="${w.f===k}">${l}</button>`).join('')}</div>
+  ${w.f==='credito'?`<select class="f" id="fimpar" aria-label="Parcelas"><option value="1">À vista</option>${[2,3,4,5,6,7,8,9,10,11,12].map(k=>`<option value="${k}" ${w.m==='parcelado'&&+w.p===k?'selected':''}>${k}x</option>`).join('')}</select><label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:700"><input type="checkbox" id="fimrep" ${w.r==='repassa'?'checked':''} style="width:22px;height:22px"> O cliente pagou a taxa</label>`:''}
+  ${cart&&w.r==='assume'?`<label for="fimtx">Taxa (%)</label><input class="f" id="fimtx" inputmode="decimal" placeholder="Ex.: 1,99" value="${h(w.t)}">`:''}`}
+  <div id="fimcta">${fimConta(p,w)}</div>
   <button class="btn block green" data-fim="tudo">✅ ${f>0.005?'Recebi tudo e já entreguei':'Já entreguei: finalizar'}</button>
   <div class="muted" style="font-size:15px;margin-top:4px">Lança a venda e manda para o arquivo.</div>
   ${p.status==='enviado'&&f<=0.005?'':`<button class="btn block" style="background:#0d9488" data-fim="falta">🚚 ${f>0.005?'Recebi, mas falta entregar':'Ainda falta entregar'}</button>
   <div class="muted" style="font-size:15px;margin-top:4px">Fica na lista até você entregar.</div>`}
-  <button class="btn block ghost" data-fim="nao">Voltar</button>`,{tudo:()=>finalizar(p,true),falta:async()=>{if(f>0.005||p.status!=='pago')await finalizar(p,false);else{fimFechar();toast('Pedido continua na lista 🚚')}},nao:()=>fimFechar()})}
-async function finalizar(p,entregue){const f=aReceber(p);const chaves=['status','arquivado','pagamentos','pago_valor','pago_em','lucro','custo_total'];const antes={};chaves.forEach(k=>antes[k]=p[k]===undefined?null:p[k]);antes.arquivado=!!p.arquivado;
+  <button class="btn block ghost" data-fim="nao">Voltar</button>`,{tudo:vai(true),falta:vai(false),nao:()=>fimFechar()});
+  const cx=fimAberto;const re=()=>{const y=fimAberto.querySelector('.fims').scrollTop;perguntaFim(id,w);fimAberto.querySelector('.fims').scrollTop=y};
+  cx.querySelectorAll('[data-ff]').forEach(b=>b.onclick=()=>{w.f=b.dataset.ff;if(w.f!=='credito'){w.r='assume';w.m='avista'}lembra();re()});
+  const q=k=>cx.querySelector(k);
+  if(q('#fimpar'))q('#fimpar').onchange=e=>{const v=+e.target.value;w.m=v>1?'parcelado':'avista';w.p=v>1?v:2;lembra();re()};
+  if(q('#fimrep'))q('#fimrep').onchange=e=>{w.r=e.target.checked?'repassa':'assume';lembra();re()};
+  if(q('#fimtx'))q('#fimtx').oninput=e=>{w.t=e.target.value;q('#fimcta').innerHTML=fimConta(p,w)}}
+async function finalizar(p,entregue,w){const f=aReceber(p);const chaves=['status','arquivado','pagamentos','pago_valor','pago_em','lucro','custo_total','pagamento'];const antes={};chaves.forEach(k=>antes[k]=p[k]===undefined?null:p[k]);antes.arquivado=!!p.arquivado;
   const upd={status:entregue?'enviado':'pago'};if(entregue)upd.arquivado=true;
   if(f>0.005&&p.pago_valor!=null){const l=pagLista(p);l.push({v:f,em:new Date().toISOString()});upd.pagamentos=l.map(x=>({v:R2(x.v),em:x.em}));upd.pago_valor=R2(l.reduce((t,x)=>t+x.v,0))}
   if(!p.pago_em)upd.pago_em=new Date().toISOString();
-  if(p.lucro==null){const sn=snapItens(p.itens);if(sn.lucro!=null){sn.lucro=R2(sn.lucro-pgTaxa(p));Object.assign(upd,sn)}}
+  if(w&&w.f&&!w.fixo){upd.pagamento=fimPag(p,w);if(upd.pagamento.taxa_pct>0)txSave(txKey({pf:w.f,pm:w.m,pp:w.p}),String(upd.pagamento.taxa_pct).replace('.',','))}
+  // o lucro é refeito com a taxa da forma escolhida; o custo já gravado não muda
+  const L0=lucroDe(p);if(L0.ok){upd.custo_total=R2(L0.custo);upd.lucro=R2(L0.rec-L0.custo-pgTaxa({pagamento:upd.pagamento||p.pagamento}))}
   try{await patchPed(p.id,upd)}catch(e){toast(e.message);return}
   Object.assign(p,upd);drawAdmin();
   if(!entregue){fimFechar();toast('Pago ✅ Falta entregar');return}
