@@ -83,6 +83,9 @@ input.f:focus,textarea.f:focus,select.f:focus{outline:0;border-color:var(--viole
 .tag{display:inline-block;border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px;color:#fff}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px #2a1b4d22;display:flex;gap:12px;align-items:center}
 .bar .price{flex:none}
+.fimf{position:fixed;inset:0;z-index:60;background:rgba(20,10,40,.6);display:flex;align-items:flex-end;justify-content:center}
+.fims{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));font-size:18px;line-height:1.45}
+.fims h2{font-size:25px;margin:0 0 6px}.fims .btn{margin-top:12px;font-size:19px;white-space:normal}
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-weight:800;z-index:50;max-width:90%}
 .tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
 .tabs .chip.on{background:var(--pink)}
@@ -966,7 +969,7 @@ function pagHtml(p){const l=pagLista(p);const pago=R2(l.reduce((t,x)=>t+x.v,0));
   <p></p><button class="btn block" style="background:#0d9488" id="pgadd">+ Lançar pagamento</button>${p.pagamento&&p.pagamento.forma==='fiado'?`<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:700"><input type="checkbox" id="pgnx" ${nxOn()?'checked':''} style="width:20px;height:20px"> Informar a data da próxima parcela na mensagem</label>`:''}${l.length?`<p></p><button class="btn block" style="background:#25d366" id="pgwa">📲 Agradecer e avisar o saldo ao cliente</button>`:''}</div>`}
 async function salvarPag(p,l){const pago=R2(l.reduce((t,x)=>t+x.v,0));const t=Number(p.total)||0;const quit=l.length>0&&pago>=t-0.005;
   const upd={pagamentos:l.map(x=>({v:R2(x.v),em:x.em})),pago_valor:l.length?pago:null};
-  if(quit&&(p.status==='aguardando_pagamento'||p.status==='comprovante_enviado')){upd.status='pago';Object.assign(upd,snapItens(p.itens))}
+  if(quit&&(p.status==='aguardando_pagamento'||p.status==='comprovante_enviado')){upd.status='pago';const sn=snapItens(p.itens);if(sn.lucro!=null)sn.lucro=R2(sn.lucro-pgTaxa(p));Object.assign(upd,sn)}
   if(quit&&!p.pago_em){const ult=l.filter(x=>x.em).map(x=>x.em).sort().pop();upd.pago_em=ult||new Date().toISOString()}
   try{await api('/rest/v1/loja_pedidos?id=eq.'+p.id,{method:'PATCH',json:upd})}
   catch(e){if(/pagamentos/i.test(e.message))throw new Error('Falta rodar o comando novo no Supabase (histórico de pagamentos).');throw e}
@@ -974,12 +977,44 @@ async function salvarPag(p,l){const pago=R2(l.reduce((t,x)=>t+x.v,0));const t=Nu
 function ligarPag(id){const p=adm.pedidos.find(x=>x.id===id);if(!p||!$('#pgadd'))return;
   $('#pgadd').onclick=async()=>{const v=parseFloat(String($('#pgv').value).replace(',','.'));if(isNaN(v)||v<=0){toast('Digite o valor pago');return}
     const d=$('#pgdt').value;const l=pagLista(p);l.push({v,em:d?ymdISO(d):new Date().toISOString()});
-    $('#pgadd').disabled=true;try{const q=await salvarPag(p,l);toast(q?'Pedido quitado ✅':'Pagamento lançado 💵');aPedidos();if(p.cliente_tel&&p.cliente_tel!=='-'&&confirm('Pagamento lançado! Enviar agradecimento ao cliente pelo WhatsApp, com total, valor pago e quanto falta?'))avisarPag(p,v)}catch(e){toast(e.message);$('#pgadd').disabled=false}};
+    $('#pgadd').disabled=true;try{const q=await salvarPag(p,l);toast(q?'Pedido quitado ✅':'Pagamento lançado 💵');aPedidos();if(p.cliente_tel&&p.cliente_tel!=='-'&&confirm('Pagamento lançado! Enviar agradecimento ao cliente pelo WhatsApp, com total, valor pago e quanto falta?'))avisarPag(p,v);if(q)perguntaFim(p.id)}catch(e){toast(e.message);$('#pgadd').disabled=false}};
   if($('#pgnx'))$('#pgnx').onchange=()=>{try{localStorage.setItem('cb_nx',$('#pgnx').checked?'1':'0')}catch(e){}};
   if($('#pgwa'))$('#pgwa').onclick=()=>{const l=pagLista(p);avisarPag(p,l.length?l[l.length-1].v:0)};
   document.querySelectorAll('[data-pgd]').forEach(b=>b.onclick=async()=>{const l=pagLista(p);const x=l[+b.dataset.pgd];if(!x||!confirm('Apagar o pagamento de '+brl(x.v)+(x.em?' ('+dbr(x.em)+')':'')+'?'))return;
     l.splice(+b.dataset.pgd,1);try{await salvarPag(p,l);toast('Pagamento apagado');aPedidos()}catch(e){toast(e.message)}});
 }
+// finalizar pedido: recebeu + entregou -> lança a venda e manda para o arquivo, com opção de desfazer
+let fimAberto=null;
+function fimFechar(voltar){if(!fimAberto)return;fimAberto.remove();fimAberto=null;document.body.style.overflow='';if(voltar!==false&&history.state&&history.state.fim)history.back()}
+window.addEventListener('popstate',()=>fimFechar(false));
+function fimJanela(html,acoes){const novo=!fimAberto;if(novo){fimAberto=document.createElement('div');fimAberto.className='fimf';document.body.appendChild(fimAberto);document.body.style.overflow='hidden';history.pushState({fim:1},'')}
+  fimAberto.innerHTML=`<div class="fims" role="dialog" aria-modal="true">${html}</div>`;
+  fimAberto.onclick=e=>{if(e.target===fimAberto)fimFechar()};
+  Object.entries(acoes).forEach(([k,f])=>{const b=fimAberto.querySelector('[data-fim="'+k+'"]');if(b)b.onclick=async()=>{fimAberto.querySelectorAll('button').forEach(x=>x.disabled=true);await f();if(fimAberto)fimAberto.querySelectorAll('button').forEach(x=>x.disabled=false)}})}
+function perguntaFim(id){const p=adm.pedidos.find(x=>x.id===id);if(!p||p.arquivado||p.status==='cancelado')return;const f=aReceber(p);
+  fimJanela(`<h2>${f>0.005?'Finalizar este pedido?':(p.status==='enviado'?'Mandar para o arquivo?':'Pedido pago! E a entrega?')}</h2><div>${h(p.cliente_nome)} · Pedido ${h(p.codigo)}</div><div style="font-size:26px;font-weight:900;margin:6px 0">${brl(p.total)}</div>
+  ${f>0.005?`<div class="lucro" style="background:#fff7e6;color:#92400e;margin:8px 0">⏳ Ainda consta <b>${brl(f)}</b> a receber.</div>`:''}
+  <button class="btn block green" data-fim="tudo">✅ ${f>0.005?'Recebi tudo e já entreguei':'Já entreguei: finalizar'}</button>
+  <div class="muted" style="font-size:15px;margin-top:4px">Lança a venda e manda para o arquivo.</div>
+  ${p.status==='enviado'&&f<=0.005?'':`<button class="btn block" style="background:#0d9488" data-fim="falta">🚚 ${f>0.005?'Recebi, mas falta entregar':'Ainda falta entregar'}</button>
+  <div class="muted" style="font-size:15px;margin-top:4px">Fica na lista até você entregar.</div>`}
+  <button class="btn block ghost" data-fim="nao">Voltar</button>`,{tudo:()=>finalizar(p,true),falta:async()=>{if(f>0.005||p.status!=='pago')await finalizar(p,false);else{fimFechar();toast('Pedido continua na lista 🚚')}},nao:()=>fimFechar()})}
+async function finalizar(p,entregue){const f=aReceber(p);const chaves=['status','arquivado','pagamentos','pago_valor','pago_em','lucro','custo_total'];const antes={};chaves.forEach(k=>antes[k]=p[k]===undefined?null:p[k]);antes.arquivado=!!p.arquivado;
+  const upd={status:entregue?'enviado':'pago'};if(entregue)upd.arquivado=true;
+  if(f>0.005&&p.pago_valor!=null){const l=pagLista(p);l.push({v:f,em:new Date().toISOString()});upd.pagamentos=l.map(x=>({v:R2(x.v),em:x.em}));upd.pago_valor=R2(l.reduce((t,x)=>t+x.v,0))}
+  if(!p.pago_em)upd.pago_em=new Date().toISOString();
+  if(p.lucro==null){const sn=snapItens(p.itens);if(sn.lucro!=null){sn.lucro=R2(sn.lucro-pgTaxa(p));Object.assign(upd,sn)}}
+  try{await patchPed(p.id,upd)}catch(e){toast(e.message);return}
+  Object.assign(p,upd);drawAdmin();
+  if(!entregue){fimFechar();toast('Pago ✅ Falta entregar');return}
+  const L=lucroDe(p);const mud={};Object.keys(upd).forEach(k=>mud[k]=antes[k]);
+  fimJanela(`<h2>🎉 Pedido finalizado!</h2><div>${h(p.cliente_nome)} · Pedido ${h(p.codigo)}</div><div class="lucro" style="margin:12px 0;font-size:18px">✅ Venda lançada: <b>${brl(p.total)}</b>${L.ok?`<br>💰 Lucro: <b>${brl(L.lucro)}</b>`:'<br>💰 Lucro: falta o valor de compra de algum item.'}<br>📁 Está na aba Arquivados.</div>
+  ${p.cliente_tel&&p.cliente_tel!=='-'?'<button class="btn block" style="background:#db2777" data-fim="obg">🙏 Agradecer no WhatsApp</button>':''}
+  <button class="btn block green" data-fim="ok">Pronto</button><button class="btn block ghost" data-fim="volta">↩️ Desfazer</button>`,
+  {obg:()=>agradecer(p),ok:()=>fimFechar(),volta:async()=>{try{await patchPed(p.id,mud);Object.assign(p,mud);fimFechar();toast('Desfeito. O pedido voltou para a lista.');drawAdmin()}catch(e){toast(e.message)}}})}
+function agradecer(p){const nome1=String(p.cliente_nome||'').trim().split(/\s+/)[0]||'';const n1=nome1?nome1.charAt(0)+nome1.slice(1).toLowerCase():'';
+    const msg=`Olá${n1?', '+n1:''}! 😊 Aqui é da ${cfg.nome}.\n\nSeu pedido ${p.codigo} foi entregue. Muito obrigado pela compra! 🧡\n\nSe gostou, indicar a loja para amigos e familiares me ajuda muito: ${location.origin}/\n\nE se puder, me mande uma foto do produto aí na sua casa. Vou adorar ver! 📸`;
+    const num='55'+String(p.cliente_tel||'').replace(/\D/g,'').replace(/^55/,'');window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank')}
 function aPedidos(){
   if(adm.np)return aPedidoForm();
   const card=p=>{const st=STATUS[p.status]||[p.status,'#999'];const at=/^\[ATACADO\]/.test(p.obs||'');const ob=(p.obs||'').replace(/^\[ATACADO\]\s*/,'');
@@ -993,6 +1028,7 @@ function aPedidos(){
   ${p.entrega_data?`<div class="pad" style="font-weight:800;color:#065f46">🚚 Entrega: ${p.entrega_data.split('-').reverse().slice(0,2).join('/')}${p.entrega_periodo?' · '+h(p.entrega_periodo):''}</div>`:''}${p.endereco?`<div class="muted pad">📍 ${h(p.endereco)}</div>`:''}${ob?`<div class="muted pad">📝 ${h(ob)}</div>`:''}
   ${p.comprovante_url?`<p><a href="${h(p.comprovante_url)}" target="_blank"><img src="${h(p.comprovante_url)}" style="max-width:140px;border-radius:12px" alt="comprovante"></a></p>`:''}
   <select class="f" data-s="${p.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===p.status?'selected':''}>${v[0]}</option>`).join('')}</select>
+  ${!p.arquivado&&p.status!=='cancelado'?`<button class="btn block green" style="margin:10px 0;font-size:19px" data-fz="${p.id}">✅ Finalizar pedido</button>`:''}
   <div class="pbt"><button class="btn small" style="background:#f59e0b" data-ed="${p.id}">✏️ Editar</button><a class="btn small violet" href="#/recibo/${h(p.codigo)}">Recibo</a><a class="btn small green" href="${wa}">WhatsApp</a>${p.endereco?`<a class="btn small" style="background:#33ccff;color:#05324a" target="_blank" rel="noopener" href="${wazeUrl(p.endereco)}">🧭 Waze</a>`:''}<button class="btn small" style="background:#0d9488" data-rp="${p.id}">💵 Pagamento${adm.pay===p.id?' ▴':''}</button>${aReceber(p)>0?`<button class="btn small" style="background:#d97706" data-cb="${p.id}">📣 Cobrar</button>`:''}${p.status==='enviado'?`<button class="btn small" style="background:#db2777" data-ty="${p.id}">🙏 Agradecer</button>`:''}<button class="btn small ghost" data-ar="${p.id}">${p.arquivado?'↩️ Desarquivar':'📁 Arquivar'}</button><button class="btn small" style="background:#e53935" data-del="${p.id}">🗑️ Excluir</button></div>
   <button class="btn block" style="margin-top:10px;background:#0d9488" data-ec="${p.id}">📅 Confirmar entrega (dia e período)</button><div id="ec-${p.id}" hidden class="box" style="background:#ecfdf5;margin-top:8px"><div class="row" style="gap:8px"><div class="grow"><label>Dia</label><input class="f" type="date" id="ecd-${p.id}" value="${h(p.entrega_data||'')}"></div><div class="grow"><label>Período</label><select class="f" id="ecp-${p.id}"><option value="">Escolha…</option>${['manhã','tarde','noite'].map(x=>`<option value="${x}" ${p.entrega_periodo===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></div></div><p></p><button class="btn block green" data-ecs="${p.id}">📲 Enviar ao cliente pelo WhatsApp</button></div>
   <button class="btn block" style="margin-top:10px;background:linear-gradient(90deg,#16a34a,#22c55e)" data-eta="${p.id}">🚚 Avisar: pedido a caminho</button><div class="eta" id="eta-${p.id}"></div></div>`};
@@ -1011,10 +1047,8 @@ function aPedidos(){
   document.querySelectorAll('[data-cb]').forEach(b=>b.onclick=()=>{const p=adm.pedidos.find(x=>x.id===b.dataset.cb);if(!p)return;const f=aReceber(p);
     const msg=`Olá, ${p.cliente_nome}! 😊 Passando para lembrar do seu pedido ${p.codigo} na ${cfg.nome}. ${f<Number(p.total)?`Falta pagar ${brl(f)} (total ${brl(p.total)}).`:`Valor: ${brl(f)}.`}${cfg.pix_chave?`\n\nPix: ${cfg.pix_chave}${cfg.pix_nome?' ('+cfg.pix_nome+')':''}`:''}\n\nSe você já pagou, me envie o comprovante, por favor! 🙏`;
     const num='55'+String(p.cliente_tel||'').replace(/\D/g,'').replace(/^55/,'');window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank')});
-  document.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{const p=adm.pedidos.find(x=>x.id===b.dataset.ty);if(!p)return;
-    const nome1=String(p.cliente_nome||'').trim().split(/\s+/)[0]||'';const n1=nome1?nome1.charAt(0)+nome1.slice(1).toLowerCase():'';
-    const msg=`Olá${n1?', '+n1:''}! 😊 Aqui é da ${cfg.nome}.\n\nSeu pedido ${p.codigo} foi entregue. Muito obrigado pela compra! 🧡\n\nSe gostou, indicar a loja para amigos e familiares me ajuda muito: ${location.origin}/\n\nE se puder, me mande uma foto do produto aí na sua casa. Vou adorar ver! 📸`;
-    const num='55'+String(p.cliente_tel||'').replace(/\D/g,'').replace(/^55/,'');window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank')});
+  document.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{const p=adm.pedidos.find(x=>x.id===b.dataset.ty);if(p)agradecer(p)});
+  document.querySelectorAll('[data-fz]').forEach(b=>b.onclick=()=>perguntaFim(b.dataset.fz));
   $('#rtb').onclick=()=>{adm.rota=adm.rota?null:{sel:rotaCands().filter(p=>p.status==='pago'||p.status==='comprovante_enviado').map(p=>p.id).slice(0,ROTA_MAX),res:null};aPedidos()};
   if(adm.rota)ligarRota();
   if($('#arall'))$('#arall').onclick=async()=>{if(!confirm('Arquivar '+conc.length+' pedido(s) já entregues e quitados, ou cancelados? Pedidos com valor a receber (fiado) não entram. Eles continuam salvos na aba Arquivados.'))return;try{for(const p of conc){await patchPed(p.id,{arquivado:true});p.arquivado=true}toast('Pedidos arquivados 📁')}catch(e){toast(e.message)}aPedidos()};
@@ -1025,7 +1059,7 @@ function aPedidos(){
     aPedidos();window.scrollTo(0,0)});
   $('#npd').onclick=()=>{adm.np={cid:'',nome:'',tel:'',end:'',salvar:true,tipo:'varejo',itens:[],frete:'',obs:'',status:'aguardando_pagamento',pid:'',qtd:'1'};aPedidos()};
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const p=adm.pedidos.find(x=>x.id===b.dataset.del);if(!p||!confirm('Excluir o pedido '+p.codigo+' de '+p.cliente_nome+'? Isso não pode ser desfeito.'))return;try{await api('/rest/v1/loja_pedidos?id=eq.'+p.id,{method:'DELETE'});adm.pedidos=adm.pedidos.filter(x=>x.id!==p.id);toast('Pedido excluído');drawAdmin()}catch(e){toast(e.message)}});
-  document.querySelectorAll('[data-s]').forEach(s=>s.onchange=async()=>{try{const po=adm.pedidos.find(p=>p.id===s.dataset.s);const pg=(s.value==='pago'||s.value==='enviado');const sn=pg?snapItens(po.itens):{};if(sn.lucro!=null)sn.lucro=R2(sn.lucro-pgTaxa(po));const pe=pg&&!po.pago_em?{pago_em:new Date().toISOString()}:{};await patchPed(s.dataset.s,{status:s.value,...sn,...pe});po.status=s.value;Object.assign(po,sn,pe);toast('Status atualizado ✅');drawAdmin()}catch(e){toast(e.message)}});
+  document.querySelectorAll('[data-s]').forEach(s=>s.onchange=async()=>{try{const po=adm.pedidos.find(p=>p.id===s.dataset.s);const pg=(s.value==='pago'||s.value==='enviado');const sn=pg?snapItens(po.itens):{};if(sn.lucro!=null)sn.lucro=R2(sn.lucro-pgTaxa(po));const pe=pg&&!po.pago_em?{pago_em:new Date().toISOString()}:{};await patchPed(s.dataset.s,{status:s.value,...sn,...pe});po.status=s.value;Object.assign(po,sn,pe);toast('Status atualizado ✅');drawAdmin();if(pg&&!po.arquivado&&aReceber(po)<=0.005)perguntaFim(po.id)}catch(e){toast(e.message)}});
 }
 function aClientes(){
   if(adm.cedit)return aClienteForm();
